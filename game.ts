@@ -1,3 +1,4 @@
+import { windTowers } from './beacons'
 import { arrow, launch, gravity, drag, lineClear } from './archery'
 import * as T from 'three'
 import {
@@ -91,6 +92,7 @@ const save = {
   opened: [] as number[],
   dead: [] as number[],
   power: 1,
+  towers: [] as number[],
 }
 for (const key of [saveKey, 'windRealm-v042', 'windRealm-v03']) {
   try {
@@ -114,6 +116,11 @@ if (save.hp <= 0) {
   save.z = start.z
   save.hp = 5
 }
+const towers = windTowers()
+save.towers = towers
+  .filter((o) => Array.isArray(save.towers) && save.towers.includes(o.id))
+  .map((o) => o.id)
+let tracking = -1
 const idleZ = player.sword.rotation.z
 let x = save.x,
   z = save.z,
@@ -328,7 +335,72 @@ function collide() {
   }
 }
 let nearby = -1
+function atTower() {
+  return towers.find(
+    (o) =>
+      dist(o) < 2.85 && abs(y - o.y) < 2 && !air && !swim && !climb && !grip,
+  )
+}
+function travelTo(id: number) {
+  const o = towers[id]
+  if (!save.towers.includes(id)) {
+    tracking = tracking === id ? -1 : id
+    message(tracking < 0 ? '已取消追踪' : '追踪 · ' + o.name + '风塔')
+    return
+  }
+  if (
+    air ||
+    grip ||
+    swim ||
+    climb ||
+    roll > 0 ||
+    slash > 0 ||
+    reaction > 0 ||
+    enemies.some((e) => e.alive && dist(e) < (e === boss ? 26 : 9))
+  ) {
+    message('请在安全地面传送')
+    return
+  }
+  cancel()
+  x = o.x
+  z = o.z
+  y = o.y
+  vy = heading = face = 0
+  pitch = 0.135
+  bow = false
+  energy = 100
+  tracking = -1
+  store()
+  message('抵达 · ' + o.name + '风塔')
+}
 function collect() {
+  const tower = atTower()
+  if (nearby < 0 && tower) {
+    if (!save.towers.includes(tower.id)) {
+      save.towers.push(tower.id)
+      if (tracking === tower.id) tracking = -1
+      store()
+      message(
+        '点亮' +
+          tower.name +
+          '风塔 · ' +
+          save.towers.length +
+          '/3 · 再按 ＋ 乘风',
+      )
+    } else {
+      cancel()
+      bow = false
+      air = glide = true
+      energy = 100
+      vy = 12
+      z = tower.z - 1.6
+      x = tower.x
+      y = max(y, ground(x, z)) + 1.5
+      heading = face = 0
+      message('上升气流 · 推动摇杆转向')
+    }
+    return
+  }
   if (nearby < 0) return
   const o = pickups[nearby]
   o.g.visible = false
@@ -1034,6 +1106,12 @@ function simulate(dt: number) {
       if (glide) {
         energy -= dt * 5
         vy = max(-1.52, vy - dt * 14)
+        if (
+          towers.some(
+            (o) => save.towers.includes(o.id) && dist(o) < 7 && y < o.y + 20,
+          )
+        )
+          vy = min(13, vy + dt * 54)
         if (boss.alive && boss.hp < 15 && dist(boss) > 7 && dist(boss) < 16)
           vy = min(8, vy + dt * 27)
         if (energy <= 0) glide = false
@@ -1240,6 +1318,14 @@ function simulate(dt: number) {
     o.g.visible = dist(o) < 85
     o.spark.position.y = (o.type ? 0.98 : 1.45) + 0.1 * sin(t * 3 + i)
     if (dist(o) < 2.35 && abs(y - o.g.position.y) < 2.5) nearby = i
+  }
+  for (const o of towers) {
+    o.orb.rotation.y = t * 1.8
+    o.halo.visible = save.towers.includes(o.id)
+    o.halo.position.y = o.y + 0.4 + ((t * 2) % 4)
+    ;(o.orb.material as T.MeshBasicMaterial).color.set(
+      o.halo.visible ? 0x51ffef : 0xffcc64,
+    )
   }
   animate(mag, dt, sprint, raiseBow)
 }
@@ -1508,6 +1594,21 @@ function drawMap(el: HTMLCanvasElement, full = false) {
       '#ef3922',
       6,
     )
+  for (const o of towers) {
+    const d = dist(o),
+      k = !full && tracking === o.id && d > 82 ? 82 / d : 1
+    marker(
+      x + (o.x - x) * k,
+      z + (o.z - z) * k,
+      save.towers.includes(o.id) ? '#00bba9' : '#67539f',
+      full ? 9 : 4,
+    )
+    if (full) {
+      c.fillStyle = 'white'
+      c.font = 'bold 21px sans-serif'
+      c.fillText(o.name, o.x + 14, o.z - 10)
+    }
+  }
   c.translate(x, z)
   c.rotate(heading)
   c.fillStyle = '#fffbe2'
@@ -1583,7 +1684,21 @@ function panel(mode: string) {
     a.width = a.height = 800
     content.append(a)
     drawMap(a, true)
-    content.append('金色为宝箱 · 红色为敌人 · 大红菱形为巨兽')
+    content.append('金色宝箱 · 红色敌人 · 紫色风塔 · 青色已点亮')
+    for (const o of towers)
+      button(
+        (save.towers.includes(o.id)
+          ? '传送'
+          : tracking === o.id
+            ? '取消'
+            : '追踪') +
+          ' · ' +
+          o.name,
+        () => {
+          close()
+          travelTo(o.id)
+        },
+      )
   } else if (mode === 'death') {
     content.innerHTML = '风会带你回到初始高地'
     button('返回高地', () => {
@@ -1618,7 +1733,7 @@ function panel(mode: string) {
     footer.append(assistButton)
     content.append(
       document.createElement('br'),
-      '0.5.1　' + lastRate + ' FPS　' + screen.width + ' × ' + screen.height,
+      '0.6.0　' + lastRate + ' FPS　' + screen.width + ' × ' + screen.height,
     )
     button(muted ? '开启音效' : '关闭音效', () => {
       toggle()
@@ -1675,7 +1790,8 @@ function hud() {
   }
   $('#stamina i').style.width = energy + '%'
   $('#stamina i').style.backgroundColor = energy < 22 ? '#ff8753' : ''
-  $('#take').hidden = nearby < 0
+  const tower = atTower()
+  $('#take').hidden = nearby < 0 && !tower
 
   const icon = (id: string, name: string) =>
     $('#' + id + ' use').setAttribute('href', '#' + name)
@@ -1711,34 +1827,44 @@ function hud() {
     $('#place span').textContent = region = name
     $('#place small').textContent = en
   }
-  $('#quest span').textContent = boss.alive
-    ? '讨伐岩脊巨兽　' + Math.round(dist(boss)) + ' m'
-    : '巨兽已击败 · 自由探索'
+  $('#quest span').textContent =
+    tracking >= 0
+      ? towers[tracking].name +
+        '风塔 · ' +
+        Math.round(dist(towers[tracking])) +
+        ' m'
+      : boss.alive
+        ? '讨伐岩脊巨兽　' + Math.round(dist(boss)) + ' m'
+        : '巨兽已击败 · 自由探索'
   $('#hits').hidden = t - lastHit > 0.96
   $('#trial span').textContent = dist(trainer) < 10 ? '重试' : '对练'
   if (t > notice) $('#notice').textContent = ''
   $('#hint').textContent =
     nearby >= 0
       ? '＋ 拾取' + (pickups[nearby].type ? '风果' : '宝箱')
-      : grip
-        ? '攻击晶核 · 闪避松手'
-        : climb
-          ? '攀爬中 · 闪避松手'
-          : swim
-            ? '游泳中'
-            : glide
-              ? '再次跳跃收翼'
-              : air
-                ? '再跳一次展开风翼'
-                : dist(boss) < 6.7 && boss.alive
-                  ? boss.hp <= 32
-                    ? energy > 10
-                      ? '跳跃攀上巨兽'
-                      : '恢复体力后攀爬'
-                    : '击碎外甲 · 解锁攀爬'
-                  : t < 15 && dist(start) < 13
-                    ? '向前跃下 · 再跳一次展开风翼'
-                    : ''
+      : tower
+        ? save.towers.includes(tower.id)
+          ? '＋ 乘风升空'
+          : '＋ 点亮' + tower.name + '风塔'
+        : grip
+          ? '攻击晶核 · 闪避松手'
+          : climb
+            ? '攀爬中 · 闪避松手'
+            : swim
+              ? '游泳中'
+              : glide
+                ? '再次跳跃收翼'
+                : air
+                  ? '再跳一次展开风翼'
+                  : dist(boss) < 6.7 && boss.alive
+                    ? boss.hp <= 32
+                      ? energy > 10
+                        ? '跳跃攀上巨兽'
+                        : '恢复体力后攀爬'
+                      : '击碎外甲 · 解锁攀爬'
+                    : t < 15 && dist(start) < 13
+                      ? '向前跃下 · 再跳一次展开风翼'
+                      : ''
   if (!sight.hidden)
     $('#hint').textContent = attack
       ? held >= 0.8

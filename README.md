@@ -1,4 +1,4 @@
-# 风境 · Wilds V0.5.1
+# 风境 · Wilds V0.6.0
 
 [正式站](https://wystc1397.github.io/wilds/) · [构建与部署](https://github.com/wystc1397/wilds/actions/workflows/pages.yml)
 
@@ -52,7 +52,7 @@
 - `npm run blender:check` 将 Knight 骨架导入 Blender，在临时目录导出无材质 GLB，再用 Three.js 播放动画并检查骨骼旋转。此检查不验证贴图。
 - `npm run blender:export -- ~/Desktop/Lan.blend ~/Desktop/Lan.glb` 导出场景，包含材质、蒙皮与动画，排除相机和灯光。请使用已存在的输出目录和新文件名。导出不会自动替换游戏角色。
 
-### 重建 V0.5.1 模型
+### 重建 V0.6.0 模型
 
 在仓库根目录运行 `blender -b --factory-startup --python-exit-code 1 -P scripts/lan_assets.py`。使用 Blender 5.3.0 验证。命令会重新生成 `art.local/Lan051-generated.blend` 和 `public/rig/Lan051.glb`，手工修改前请另存工程。常规游戏构建直接使用已导出的 GLB。
 
@@ -63,3 +63,6 @@
 Three.js 渲染。lan.ts 和 lanFace.ts 装配 Blender 网格并生成表情，limbs.ts 和 tunic.ts 在运行时创建四肢与衣物蒙皮，motion.ts 控制摆臂和双手瞄准，archery.ts 生成弓箭与弹道。角色复用 KayKit 骨架和动作。详见[素材与授权](public/CREDITS.txt)。
 
 在 main 开发。推送至 main 后 GitHub Actions 执行检查、构建和打包，同步 dist 到 gh-pages 根目录并核对首页资源。旧地址 /wilds/preview/v0.4.2/ 跳转到 /wilds/。
+
+## V0.6.0 · 风塔
+点击地图下方的风塔名称追踪，在紫色塔门下按 ＋ 或 E 点亮，再按一次升空。已点亮的风塔变为青色，可在安全地面从地图传送。进度沿用原存档。
