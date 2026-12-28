@@ -18,13 +18,16 @@ import {
   camera,
   obstacles,
   updateSun,
+  localShade,
   buildWorld,
   animateWorld,
   landColor,
   part,
   shapes,
 } from './art'
-import { hero, monster, loot } from './actors'
+import { monster, loot } from './actors'
+import { combatants, fighter, moves, phase, Blade } from './fighter'
+import { sound, unlock, toggle, muted } from './fx'
 const $ = <E extends HTMLElement = HTMLElement>(q: string) =>
   document.querySelector<E>(q)!
 const screen = $<HTMLCanvasElement>('#screen'),
@@ -49,12 +52,19 @@ const renderer = new T.WebGLRenderer({
 renderer.shadowMap.enabled = true
 renderer.shadowMap.autoUpdate = false
 renderer.shadowMap.type = T.PCFShadowMap
-let resolution = 1
+let resolution = 1,
+  quality = 1,
+  lastRate = 0
+const profiles = ['流畅', '均衡', '高清']
 function resize() {
   const w = innerWidth,
     h = innerHeight
   renderer.setPixelRatio(
-    min(devicePixelRatio, 1.65, Math.sqrt(1600000 / w / h)) * resolution,
+    min(
+      devicePixelRatio,
+      [1.36, 1.88, 2.45][quality],
+      Math.sqrt([830000, 1650000, 2350000][quality] / w / h),
+    ) * resolution,
   )
   renderer.setSize(w, h, false)
   camera.aspect = w / h
@@ -64,8 +74,14 @@ function resize() {
 resize()
 addEventListener('resize', resize)
 buildWorld()
-const player = hero(),
-  saveKey = 'windRealm-v03'
+const [knight, rogue] = await combatants.catch((err) => {
+  $('#loading').textContent = '模型加载失败，请刷新重试'
+  throw err
+})
+const player = fighter(knight, knight.animations),
+  rival = fighter(rogue, knight.animations, true),
+  blade = new Blade(),
+  saveKey = 'windRealm-v042'
 const save = {
   x: start.x,
   z: start.z,
@@ -83,14 +99,15 @@ if (save.hp <= 0) {
   save.z = start.z
   save.hp = 5
 }
+const idleZ = player.sword.rotation.z
 let x = save.x,
   z = save.z,
   y = ground(x, z),
   vy = 0,
   heading = 0,
-  pitch = 0.197,
+  pitch = 0.135,
   face = 0,
-  zoom = 6.85
+  zoom = 5.64
 let energy = 100,
   air = false,
   glide = false,
@@ -167,6 +184,9 @@ function enemy(x: number, z: number, k: number, id: number) {
     cool: 1,
     wind: 0,
     hit: 0,
+    stun: 0.24,
+    push: 0,
+    death: 0,
     warning,
     alive: !save.dead.includes(id),
     targetX: x,
@@ -197,6 +217,18 @@ const sites = [
 ]
 for (const [i, [a, b]] of sites.entries())
   enemies.push(enemy(a, b, i % 3, i + 1))
+const trainer = enemy(0, 39, 1, 99)
+trainer.root.removeFromParent()
+trainer.sh.removeFromParent()
+Object.assign(trainer, {
+  root: rival.root,
+  body: rival.body,
+  sh: rival.sh,
+  total: 14,
+  hp: 14,
+  alive: true,
+})
+enemies.push(trainer)
 const items = [
   [2.79, 85.1, 0],
   [-2.8, 85.54, 1],
@@ -242,6 +274,18 @@ function collide() {
       z = o.z + cos(a) * (o.r + 0.27)
     }
   }
+  for (const o of enemies) {
+    if (
+      !o.alive ||
+      o === boss ||
+      dist(o) > 1.12 ||
+      abs(y - o.root.position.y) > 1.85
+    )
+      continue
+    const a = direction(o)
+    x = o.x - sin(a) * 1.12
+    z = o.z + cos(a) * 1.12
+  }
   if (boss.alive && dist(boss) < 4.36 && y < boss.root.position.y + 7) {
     const a = direction(boss)
     x = boss.x - sin(a) * 4.36
@@ -267,12 +311,63 @@ function collect() {
   nearby = -1
   store()
 }
+let move = 0,
+  queued = false,
+  chainUntil = 0,
+  held = 0,
+  freeze = 0,
+  kick = 0,
+  reaction = 0,
+  parry = 0,
+  landing = 0,
+  airTime = 0,
+  windSound = false,
+  combo = 0,
+  lastHit = -2
+const touched = new Set<number>()
+function cancel() {
+  slash = held = chainUntil = 0
+  queued = attack = false
+}
+function practice() {
+  unlock()
+  cancel()
+  combo = freeze = landing = parry = 0
+  lastHit = -2
+  x = 0
+  z = 41.3
+  y = ground(x, z)
+  vy = face = heading = 0
+  pitch = 0.19
+  bow = grip = swim = air = climb = glide = block = false
+  energy = 100
+  save.hp = 5
+  inv = 0.8
+  roll = reaction = nextShot = 0
+  Object.assign(trainer, {
+    x: 0,
+    z: 39,
+    alive: true,
+    hp: trainer.total,
+    hit: 0,
+    wind: 0,
+    cool: 2.5,
+    push: 0,
+    death: 0,
+  })
+  trainer.warning.visible = false
+  message('轻点连斩 · 按住蓄力旋斩', 1.25)
+}
+$('#trial').onclick = practice
+addEventListener('pointerdown', unlock, { once: true })
+addEventListener('keydown', unlock, { once: true })
 function respawn() {
+  cancel()
   x = start.x
   z = start.z
   y = ground(x, z)
   heading = face = vy = 0
-  pitch = 0.197
+  pitch = 0.135
   save.hp = 5
   energy = 100
   grip = swim = air = climb = glide = false
@@ -285,9 +380,17 @@ function hurt(n: number, fall = false) {
   if (!fall && block && energy >= 16) {
     energy -= 16
     inv = 0.46
+    parry = 0.26
+    freeze = 0.05
+    kick = 0.046
+    sound('guard')
     message('格挡', 0.48)
     return
   }
+  cancel()
+  reaction = 0.31
+  kick = 0.073
+  sound('hurt')
   save.hp = max(0, save.hp - n)
   inv = 1.22
   grip = false
@@ -327,16 +430,6 @@ function fire(pos: T.Vector3, to: T.Vector3, hostile: boolean) {
     hostile,
   })
 }
-const slashArc = new T.Mesh(
-  new T.RingGeometry(1.62, 1.79, 22, 0.32, 2.44).rotateX(-PI / 2),
-  new T.MeshBasicMaterial({
-    color: 0xfff1b2,
-    transparent: true,
-    side: T.DoubleSide,
-    depthWrite: false,
-  }),
-)
-scene.add(slashArc)
 const sparks = Array.from({ length: 12 }, (_, i) =>
   part(
     scene,
@@ -350,9 +443,27 @@ const sparks = Array.from({ length: 12 }, (_, i) =>
     shapes.gem,
   ),
 )
+const bloom = document.createElement('canvas')
+bloom.width = bloom.height = 128
+const ctx2 = bloom.getContext('2d')!,
+  glow = ctx2.createRadialGradient(64, 64, 1, 64, 64, 63)
+glow.addColorStop(0, '#ffffff')
+glow.addColorStop(0.09, '#fff4ae')
+glow.addColorStop(0.24, '#ffad4699')
+glow.addColorStop(1, '#fe590000')
+ctx2.fillStyle = glow
+ctx2.fillRect(0, 0, 128, 128)
+const flare = new T.Sprite(
+  new T.SpriteMaterial({
+    map: new T.CanvasTexture(bloom),
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  }),
+)
+scene.add(flare)
 let impact = -1
 const origin = new T.Vector3()
-function hit(e: typeof boss, n: number) {
+function hit(e: typeof boss, n: number, point?: T.Vector3) {
   impact = t
   origin.copy(e.root.position)
   origin.y += e === boss ? clamp(y - origin.y + 1.6, 2, 8) : 0.9
@@ -360,8 +471,26 @@ function hit(e: typeof boss, n: number) {
     origin.x -= sin(direction(e)) * 2.65
     origin.z += cos(direction(e)) * 2.65
   }
+  if (point) origin.copy(point)
+  const heavy = point && move >= 2
+  sound(e === boss ? 'rock' : 'strike', !!heavy)
+  freeze = heavy ? 0.09 : 0.046
+  kick = heavy ? 0.094 : 0.043
+  if (point) {
+    combo = t - lastHit < 1.46 ? combo + 1 : 1
+    lastHit = t
+    $('#hits').textContent = combo + ' 连击　−' + n
+    $('#hits').hidden = false
+  }
   const before = e.hp
-  e.hit = 0.18
+  e.hit = heavy ? 0.48 : 0.24
+  e.stun = e.hit
+  if (e !== boss) {
+    e.push = heavy ? 8.8 : 2.65
+    e.wind = 0
+    e.cool = 0.54
+    e.warning.visible = false
+  }
   e.hp -= n
   if (e === boss && before > 32 && e.hp <= 32)
     message('外甲已破 · 靠近跳跃攀爬', 2.4)
@@ -369,6 +498,12 @@ function hit(e: typeof boss, n: number) {
     message('巨兽狂暴 · 环形气流升起', 2.4)
   if (e.hp > 0) return
   e.alive = e.root.visible = e.sh.visible = e.warning.visible = false
+  if (e === trainer) {
+    e.death = t
+    rival.root.visible = true
+    message('试剑获胜 · 片刻后重整', 2)
+    return
+  }
   save.dead.push(e.id)
   save.food++
   store()
@@ -379,18 +514,22 @@ function hit(e: typeof boss, n: number) {
   } else message('魔物已清除 · 风果 +1', 1.4)
 }
 function strike() {
-  if (roll > 0 || climb || swim || block || nextShot > t) return
+  if (
+    roll > 0 ||
+    reaction > 0 ||
+    climb ||
+    swim ||
+    block ||
+    nextShot > t ||
+    slash > 0
+  )
+    return
   const candidates = enemies
-    .filter(
-      (e) =>
-        e.alive &&
-        dist(e) < (bow ? 86 : e.k === 3 ? 7.4 : 3.6) &&
-        abs(y - e.root.position.y) < (bow ? 45 : e.k === 3 ? 12 : 3.7),
-    )
+    .filter((e) => e.alive && dist(e) < 86)
     .sort((a, b) => dist(a) - dist(b))
-  slash = 0.32
-  nextShot = t + (bow ? 0.67 : 0.44)
   if (bow) {
+    nextShot = t + 0.67
+    sound('arrow')
     const aim = camera.getWorldDirection(new T.Vector3()),
       pos = new T.Vector3(x, y + 1.42, z)
     let target = pos.clone().addScaledVector(aim, 80),
@@ -406,17 +545,73 @@ function strike() {
     }
     face = heading
     fire(pos, target, false)
-  } else {
-    if (air && !grip) {
-      glide = false
-      vy = -17
+    return
+  }
+  const target = candidates.find(
+    (e) => dist(e) < (e === boss ? 7 : 3.8) && cos(direction(e) - face) > 0.36,
+  )
+  if (target) face = direction(target)
+  const rush = magNow > 0.86 && !target && chainUntil < t
+  move =
+    air && !grip
+      ? 5
+      : held > 0.38 && energy >= 22 && !grip
+        ? 3
+        : t < chainUntil && move < 2
+          ? move + 1
+          : rush
+            ? 4
+            : 0
+  if (move === 3) energy -= 22
+  if (move === 5) {
+    glide = false
+    vy = -17
+  }
+  slash = moves[move].length
+  chainUntil = t + slash + 0.35
+  held = 0
+  queued = windSound = false
+  touched.clear()
+}
+let magNow = 0
+function resolveBlade(dt: number, progress: number) {
+  const m = moves[move]
+  const live = slash > 0 && progress >= m.from && progress <= m.to
+  blade.sample(player.sword, live, dt)
+  if (!live) return
+  if (!windSound) {
+    sound('cut', move >= 2)
+    windSound = true
+  }
+  for (const e of enemies) {
+    if (!e.alive || touched.has(e.id) || dist(e) > (e === boss ? 8 : 4))
+      continue
+    const point = e.root.position.clone()
+    let contact: T.Vector3 | null = null,
+      core = false
+    if (e === boss) {
+      const a = e.root.rotation.y
+      const orb = point
+        .clone()
+        .add(new T.Vector3(-sin(a) * 2.13, 7.18, -cos(a) * 2.13))
+      contact = blade.contact(orb, 1.82)
+      core = !!contact
+      for (const height of [1.8, 4.5, 7.4]) {
+        if (contact) break
+        point.y = e.root.position.y + height
+        contact = blade.contact(point, height === 7.4 ? 2.68 : 3.82)
+      }
+    } else {
+      for (const h of [0.51, 1.03, 1.56]) {
+        point.y = e.root.position.y + h
+        contact = blade.contact(point, e === trainer ? 0.63 : 0.76)
+        if (contact) break
+      }
     }
-    const e = candidates[0]
-    if (e) {
-      face = direction(e)
-      const core = e === boss && y > e.root.position.y + 5
-      hit(e, (core ? 5 : 1) * save.power + (air ? 2 : 0))
-      if (core && e.alive) message('晶核重击', 0.42)
+    if (contact) {
+      touched.add(e.id)
+      hit(e, m.damage * save.power * (core ? 5 : 1), contact)
+      if (core && e.alive) message('晶核重击', 0.45)
     }
   }
 }
@@ -466,20 +661,31 @@ function dodge() {
     roll = 0.36
     energy -= 12
     inv = 0.42
-    slash = 0
+    cancel()
   }
 }
 function action(id: string, on: boolean) {
   if (dialog.open) return
   if (id === 'attack') {
     attack = on
-    if (on) strike()
+    if (on) {
+      held = 0
+      if (slash > 0) queued = true
+      else strike()
+    }
   }
-  if (id === 'block') block = on
+  if (id === 'block') {
+    block = on
+    if (on) cancel()
+  }
   if (!on) return
-  if (id === 'jumpBtn') jump()
+  if (id === 'jumpBtn') {
+    if (air) cancel()
+    jump()
+  }
   if (id === 'dodge') dodge()
   if (id === 'switch') {
+    cancel()
     bow = !bow
     message(bow ? '长弓 · 自动辅助瞄准' : '单手剑', 1)
   }
@@ -532,7 +738,7 @@ addEventListener('keyup', (e) => {
   action(keys[e.code], false)
 })
 const stickEl = $('#stick')
-function move(e: PointerEvent) {
+function pointerDrag(e: PointerEvent) {
   if (e.pointerId === stick) {
     const b = stickEl.getBoundingClientRect(),
       a = e.clientX - b.left - b.width / 2,
@@ -568,14 +774,14 @@ for (const el of [stickEl, screen]) {
         stick < 0)
     ) {
       stick = e.pointerId
-      move(e)
+      pointerDrag(e)
     } else {
       look = e.pointerId
       lx = e.clientX
       ly = e.clientY
     }
   }
-  el.onpointermove = move
+  el.onpointermove = pointerDrag
   el.onlostpointercapture = release
 }
 screen.onwheel = (e) => (zoom = clamp(zoom + e.deltaY * 0.006, 4, 11))
@@ -587,14 +793,23 @@ function simulate(dt: number) {
   const a = mx + key('KeyD') - key('KeyA'),
     b = mz + key('KeyW') - key('KeyS'),
     mag = min(1, hypot(a, b))
-  const dir = heading + Math.atan2(a, b)
+  const orbit = bow ? 0 : clamp((8 - dist(trainer)) / 3)
+  const dir = heading - 1.24 * orbit + Math.atan2(a, b)
   if (mag > 0.05 && slash <= 0 && roll <= 0) face = dir
-  if (bow || block) face = heading
+  if (bow || block) face = block && orbit > 0 ? direction(trainer) : heading
   roll -= dt
   inv -= dt
   slash -= dt
   drop -= dt
-  if (attack) strike()
+  magNow = mag
+  reaction -= dt
+  parry -= dt
+  landing -= dt
+  if (air) airTime += dt
+  else airTime = 0
+  if (attack) held += dt
+  if (queued || (attack && (bow || held > 0.38))) strike()
+  if (slash > 0 && (climb || swim || glide)) cancel()
   if (grip) {
     y = min(boss.root.position.y + 8.4, y + dt * 4.3)
     face = direction(boss)
@@ -608,8 +823,17 @@ function simulate(dt: number) {
     }
   } else {
     const speed =
-      roll > 0 ? 14 : glide ? 13.5 : mag * (swim ? 3.9 : block ? 3 : 7.7)
-    const angle = roll > 0 ? face : glide && mag < 0.05 ? heading : dir
+      roll > 0
+        ? 14
+        : slash > 0 && !air
+          ? 1 - slash / moves[move].length < 0.43
+            ? moves[move].reach / (0.43 * moves[move].length)
+            : 0
+          : glide
+            ? 13.5
+            : mag * (swim ? 3.9 : block ? 3 : 7.7)
+    const angle =
+      roll > 0 || slash > 0 ? face : glide && mag < 0.05 ? heading : dir
     let dx = sin(angle) * speed * dt,
       dz = -cos(angle) * speed * dt
     const h = ground(x, z),
@@ -665,6 +889,7 @@ function simulate(dt: number) {
         y <= floor ||
         (!air && vy <= 0 && y - floor < hypot(dx, dz) * 1.08 + 0.0001)
       ) {
+        if (air && airTime > 0.18) landing = 0.21
         if (vy < -18) hurt(min(5, Math.floor((-vy - 13) / 4)), true)
         y = floor
         vy = 0
@@ -677,11 +902,37 @@ function simulate(dt: number) {
   }
   energy = clamp(energy, 0, 100)
   for (const e of enemies) {
-    if (!e.alive) continue
+    if (!e.alive) {
+      if (e === trainer) {
+        rival.pose(dt, 'Death_A', 1, (t - e.death) / 0.94)
+        if (t - e.death > 1.6) e.root.visible = false
+        if (t - e.death > 4)
+          Object.assign(e, {
+            alive: true,
+            hp: e.total,
+            x: e.home.x,
+            z: e.home.z,
+            hit: 0,
+            push: 0,
+            cool: 1.6,
+          })
+      }
+      continue
+    }
+    if (e.push > 0.05) {
+      const a = direction(e),
+        nx = e.x + sin(a) * dt * e.push,
+        nz = e.z - cos(a) * dt * e.push
+      if (ground(nx, nz) > 0.1 && slope(nx, nz) < 0.9) {
+        e.x = nx
+        e.z = nz
+      }
+      e.push *= Math.exp(-5 * dt)
+    }
     const isBoss = e === boss,
       d = dist(e),
       floor = ground(e.x, e.z)
-    e.hit -= dt
+    e.hit = max(0, e.hit - dt)
     if (d > (isBoss ? 290 : 66)) {
       e.root.visible = e.sh.visible = e.warning.visible = false
       continue
@@ -689,10 +940,10 @@ function simulate(dt: number) {
     e.root.visible = e.sh.visible = true
     e.root.rotation.y = -direction(e) + (isBoss && grip ? PI : 0)
     const active = d < (isBoss ? 34 : 14) && abs(y - floor) < 16
-    if (active && e.wind <= 0) {
+    if (active && e.wind <= 0 && (isBoss || e.hit <= 0)) {
       e.cool -= dt
       if (e.cool <= 0 && d < (isBoss ? 30 : e.k === 2 ? 14 : 2.5)) {
-        e.wind = isBoss ? 1.35 : 0.62
+        e.wind = isBoss ? 1.35 : e === trainer ? 0.53 : 0.62
         e.targetX = x
         e.targetZ = z
       } else if (
@@ -712,8 +963,19 @@ function simulate(dt: number) {
       e.z,
     )
     e.sh.position.set(e.x, floor + 0.12, e.z)
-    e.body.scale.setScalar(e.hit > 0 ? 1.09 : 1)
-    e.body.position.y = sin(t * (isBoss ? 2 : 5)) * 0.1
+    if (e === trainer) {
+      rival.body.rotation.x = -0.33 * clamp(e.hit / 0.16)
+      if (e.hit > 0)
+        rival.pose(dt, 'Hit_A', 1, clamp(0.24 + 0.7 * (1 - e.hit / e.stun)))
+      else if (e.wind > 0)
+        rival.pose(dt, moves[2].name, 1, (0.53 - e.wind) * 1.08)
+      else if (e.cool > 1.12 && e.cool <= 1.44)
+        rival.pose(dt, moves[2].name, 1, 0.58 + (1.44 - e.cool) * 1.3)
+      else rival.pose(dt, active && d > 1.64 ? 'Running_A' : 'Idle')
+    } else {
+      e.body.rotation.x = isBoss ? -e.hit * 0.15 : -e.hit * 1.45
+      e.body.position.y = sin(t * (isBoss ? 2 : 5)) * 0.1 + e.hit * 0.53
+    }
     const ranged =
       e.k === 2 || (isBoss && hypot(e.targetX - e.x, e.targetZ - e.z) > 10)
     if (e.wind > 0) {
@@ -788,13 +1050,16 @@ function simulate(dt: number) {
   for (const [i, o] of pickups.entries()) {
     if (save.opened.includes(i)) continue
     o.g.visible = dist(o) < 85
-    o.spark.position.y = 1.38 + 0.21 * sin(t * 3 + i)
+    o.spark.position.y = (o.type ? 0.98 : 1.45) + 0.1 * sin(t * 3 + i)
     if (dist(o) < 2.35 && abs(y - o.g.position.y) < 2.5) nearby = i
   }
-  animate(mag)
+  animate(mag, dt)
 }
-function animate(mag: number) {
-  const age = t - impact
+function animate(mag: number, dt: number) {
+  const age = t - impact + 0.026
+  flare.visible = age < 0.17
+  flare.position.copy(origin)
+  flare.scale.setScalar(2.25 * (1 - clamp(age / 0.17)))
   for (const [i, o] of sparks.entries()) {
     o.visible = age < 0.32
     if (o.visible) {
@@ -807,44 +1072,52 @@ function animate(mag: number) {
       o.scale.set(0.12, 0.43, 0.12).multiplyScalar(1 - age / 0.32)
     }
   }
-  slashArc.visible = slash > 0 && !bow
-  if (slashArc.visible) {
-    slashArc.position.set(x, y + 1.12, z)
-    slashArc.rotation.set(-0.24, -face + (slash - 0.16) * 6, 0.22, 'YXZ')
-    slashArc.material.opacity = sin((slash / 0.32) * PI) * 0.85
-  }
-  const { root, body, legs, arms, wings, cape, shield, sword, sh } = player
+  const { root, body, sword, shield, sh, gear, pose } = player
   root.position.set(x, y, z)
   root.rotation.y = PI - face
-  const moving = grip || climb,
-    step = sin(grip ? t * 8 : walk) * (moving ? 1 : mag)
-  body.position.y =
-    roll > 0
-      ? 0.82 - 0.82 * cos((roll / 0.36) * 2 * PI)
-      : 0.04 * abs(step) + 0.02 * sin(t * 3)
-  body.rotation.x =
-    roll > 0 ? (-roll / 0.36) * 2 * PI : swim ? 1.07 : glide ? 0.31 : 0
-  body.rotation.y = slash > 0 && !bow ? sin((slash / 0.32) * PI) * 1.38 : 0
-  for (let i = 0; i < 2; i++) {
-    const s = i === 0 ? 1 : -1
-    legs[i].rotation.x = air ? 0.37 * s + 0.21 : step * 0.76 * s
-    arms[i].rotation.x = glide
-      ? -2.83
-      : moving
-        ? -2.25 - step * 0.56 * s
-        : bow
-          ? -1.45
-          : block
-            ? -1.21
-            : slash > 0 && i === 0
-              ? -slash * 5
-              : step * 0.64 * s
-    arms[i].rotation.z = glide ? -0.46 * s : -0.084 * s
+  const moving = grip || climb
+  const progress = phase(move, clamp(1 - slash / moves[move].length))
+  if (slash > 0) pose(dt, moves[move].name, 1, progress)
+  else if (reaction > 0) pose(dt, 'Hit_B', 1, 1 - reaction / 0.31)
+  else if (roll > 0) pose(dt, 'Dodge_Forward', 1, 1 - roll / 0.36)
+  else if (block)
+    parry > 0
+      ? pose(dt, 'Block_Hit', 1, 1 - parry / 0.26)
+      : pose(dt, 'Blocking')
+  else if (air)
+    airTime < 0.145
+      ? pose(dt, 'Jump_Start', 1, airTime / 0.145)
+      : pose(dt, 'Jump_Idle')
+  else if (landing > 0) pose(dt, 'Jump_Land', 1, 1 - landing / 0.21)
+  else if (bow)
+    nextShot > t
+      ? pose(dt, '2H_Ranged_Shoot', 1, 1 - (nextShot - t) / 0.67)
+      : pose(dt, '2H_Ranged_Aiming')
+  else if (mag > 0.08 || moving)
+    pose(dt, mag < 0.48 ? 'Walking_A' : 'Running_A', moving ? 0.84 : 1.46)
+  else pose(dt, 'Idle')
+  body.rotation.x = swim ? 1.01 : glide ? 0.28 : 0
+  if ((moving && slash <= 0) || glide) {
+    for (const side of ['l', 'r']) {
+      const arm = player.obj('upperarm' + side)
+      arm.rotation.x = glide
+        ? -2.95
+        : -2.13 + 0.48 * sin(walk) * (side === 'l' ? 1 : -1)
+    }
   }
-  cape.rotation.x = 0.29 + mag * 0.52 + 0.14 * sin(t * 5) + (glide ? 0.76 : 0)
   shield.visible = sword.visible = !bow && !climb && !glide && !swim
-  player.bow.visible = bow && !glide && !moving
-  wings.visible = glide
+  gear!.bow.visible = bow && !glide && !moving
+  gear!.wings.visible = glide
+  sword.rotation.z =
+    idleZ -
+    1.07 *
+      clamp(
+        1 -
+          (slash > 0
+            ? Math.min((moves[move].length - slash) / 0.095, slash / 0.11)
+            : 0),
+      )
+  resolveBlade(dt, progress)
   sh.visible = !swim
   sh.position.set(x, ground(x, z) + 0.085, z)
   const combat = boss.alive && dist(boss) < 19
@@ -883,6 +1156,26 @@ function animate(mag: number) {
     z + cos(yaw) * cos(tilt) * reach,
   )
   camera.lookAt(x, focus, z)
+  kick *= Math.exp(-dt * 15)
+  camera.translateX(kick * sin(t * 131))
+  camera.translateY(kick * cos(t * 89))
+  camera.translateZ(-kick * 1.8)
+  if (dist(trainer) < 8 && !bow) {
+    const amount = clamp((8 - dist(trainer)) / 3),
+      a = yaw - 1.24 * amount
+    camera.position.set(
+      x - sin(a) * cos(tilt) * reach,
+      focus + sin(tilt) * reach,
+      z + cos(a) * cos(tilt) * reach,
+    )
+    camera.lookAt(
+      x + 0.47 * (trainer.x - x) * amount,
+      focus - 0.19 * amount,
+      z + 0.47 * (trainer.z - z) * amount,
+    )
+    camera.translateY(kick * cos(t * 89))
+    camera.translateZ(-kick * 2)
+  }
   for (const item of pickups) {
     if (!item.g.visible) continue
     const dx = item.x - x,
@@ -982,7 +1275,7 @@ function drawMap(el: HTMLCanvasElement, full = false) {
   }
 }
 function panel(mode: string) {
-  attack = block = false
+  attack = block = queued = false
   mx = mz = 0
   down.clear()
   const content = $('#content'),
@@ -1034,7 +1327,31 @@ function panel(mode: string) {
     })
   } else {
     content.innerHTML =
-      '左侧摇杆移动，右侧拖动转向。迎着陡坡移动可攀岩。<br>跳起后再跳展翼，靠近巨兽跳上背部攻击。<br>按住盾牌格挡，双箭头闪避，点弓剑切换武器。<br>电脑用 WASD 移动，空格跳跃，J 攻击，K 防御<br>Shift 闪避，Q 换武器，E 拾取，B 背包，M 地图'
+      '试剑可反复练习。轻点三连斩，按住追加旋斩。<br>迎坡攀岩，空中再跳展翼，破甲后近身跳上巨兽。<br>WASD 移动，空格跳跃，J 攻击，K 格挡，Shift 闪避。<br>Q 换武器，E 拾取，B 背包，M 地图。'
+    const qualityButton = document.createElement('button')
+    const label = () =>
+      (qualityButton.textContent = '画质 · ' + profiles[quality])
+    qualityButton.onclick = () => {
+      quality = (quality + 1) % 3
+      resolution = 1
+      resize()
+      label()
+    }
+    label()
+    footer.append(qualityButton)
+    content.append(
+      document.createElement('br'),
+      '0.4.2 预览　' +
+        lastRate +
+        ' FPS　' +
+        screen.width +
+        ' × ' +
+        screen.height,
+    )
+    button(muted ? '开启音效' : '关闭音效', () => {
+      toggle()
+      close()
+    })
     button('返回高地', () => {
       respawn()
       close()
@@ -1100,7 +1417,9 @@ function hud() {
   $('#enemy').hidden = !target
   if (target) {
     $('#enemy span').textContent =
-      ['青团兽', '赤牙兽', '暮翼兽', ePhase()][target.k] +
+      (target === trainer
+        ? '暮刃 · 试剑'
+        : ['青团兽', '赤牙兽', '暮翼兽', ePhase()][target.k]) +
       (target.wind > 0 ? ' · 危险' : '')
     $('#enemy i').style.width = (target.hp / target.total) * 100 + '%'
   }
@@ -1123,6 +1442,8 @@ function hud() {
   $('#quest span').textContent = boss.alive
     ? '讨伐岩脊巨兽　' + Math.round(dist(boss)) + ' m'
     : '巨兽已击败 · 自由探索'
+  $('#hits').hidden = t - lastHit > 0.96
+  $('#trial span').textContent = dist(trainer) < 10 ? '重试' : '试剑'
   if (t > notice) $('#notice').textContent = ''
   $('#hint').textContent =
     nearby >= 0
@@ -1146,7 +1467,8 @@ function hud() {
                     : ''
   drawMap(map)
 }
-let last = 0,
+let stopped = 0,
+  last = 0,
   frames = 0,
   windowStart = 0
 function frame(now: number) {
@@ -1155,10 +1477,15 @@ function frame(now: number) {
   let dt = min(0.083, (now - last) / 1000)
   last = now
   if (dialog.open) return
-  t += dt
   while (dt > 0 && !dialog.open) {
     const sub = min(dt, 1 / 60)
-    simulate(sub)
+    if (freeze > 0) {
+      freeze -= sub
+      stopped += sub
+    } else {
+      t += sub
+      simulate(sub)
+    }
     dt -= sub
   }
   if (dialog.open || t - uiTime > 0.09) {
@@ -1169,20 +1496,24 @@ function frame(now: number) {
     store()
     lastSave = t
   }
-  if (updateSun(x, z)) renderer.shadowMap.needsUpdate = true
+  if (updateSun(x, z)) localShade(x, z)
+  renderer.shadowMap.needsUpdate = quality > 0 || frames % 2 === 0
   renderer.render(scene, camera)
+  if (!frames) document.getElementById('loading')?.remove()
   frames++
   if (t - windowStart > 3) {
-    const fps = frames / (t - windowStart),
+    const fps = frames / (t - windowStart + stopped),
       next = clamp(
         resolution + (fps < 29 ? -0.13 : fps > 54 ? 0.05 : 0),
         0.6,
         1,
       )
+    lastRate = Math.round(fps)
     if (next !== resolution) {
       resolution = next
       resize()
     }
+    stopped = 0
     windowStart = t
     frames = 0
   }

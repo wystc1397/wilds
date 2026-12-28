@@ -38,6 +38,28 @@ function elevation(x: number, z: number) {
     mesa(257, 100, 78, 20, 50) +
     mesa(279, 99, 36, 11, 29) +
     mesa(-206, 166, 79, 34, 30)
+  // Break up the tabletop silhouettes with eroded wave bands and talus.
+  const erosion =
+    3.6 * sin(x * 0.172 + z * 0.126) +
+    3.1 * cos(z * 0.237 - x * 0.103) +
+    1.56 * sin(x * 0.54 - z * 0.22) +
+    0.78 * sin(z * 0.92 + x * 0.67)
+  const alpine = smooth((-z - 66) / 63)
+  h +=
+    smooth((h - 9) / 22) *
+    smooth(hypot(x, z - 90) / 39) *
+    (erosion + alpine * (12 * sin(x * 0.074 + z * 0.069) + 7 * cos(z * 0.113)))
+  h +=
+    alpine *
+    10 *
+    smooth((-z - 167) / 78) *
+    (1.1 + sin(x * 0.059 + z * 0.045) + 0.49 * cos(x * 0.127 - z * 0.096))
+  h +=
+    alpine *
+    9 *
+    smooth((-z - 212) / 113) *
+    (1.1 + cos(0.081 * x - 0.03 * z) + 0.5 * sin(0.24 * x))
+  h += (6 - h) * smooth((9 - hypot(x, z - 40)) / 4)
   const wild = smooth((hypot(x, z) - 161) / 90)
   h +=
     wild *
@@ -50,7 +72,7 @@ function elevation(x: number, z: number) {
   h +=
     smooth((max(abs(x), abs(z)) - 353) / 45) *
     (55 + 18 * cos(0.086 * x + 0.07 * z))
-  return h
+  return h > 44 ? 44 + (h - 44) * 0.69 : h
 }
 const data = new Float32Array(401 * 401)
 for (let i = 0; i < data.length; i++)

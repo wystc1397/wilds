@@ -1,7 +1,7 @@
-name: Build and deploy Wilds
+name: Build and deploy Wilds preview
 on:
   push:
-    branches: [main]
+    branches: [preview/v0.4.2]
   workflow_dispatch:
 
 permissions:
@@ -25,8 +25,8 @@ jobs:
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
-          name: Wilds-v0.3
-          path: dist/
+          name: Wilds-v0.4.2
+          path: preview-dist/
           if-no-files-found: error
 
   publish:
@@ -42,17 +42,18 @@ jobs:
           path: site
       - uses: actions/download-artifact@v4
         with:
-          name: Wilds-v0.3
+          name: Wilds-v0.4.2
           path: dist
       - name: Sync the published branch
         working-directory: site
         run: |
           test -s ../dist/index.html
-          rsync -a --delete --exclude=.git --exclude=.nojekyll ../dist/ ./
+          mkdir -p preview/v0.4.2
+          rsync -a --delete ../dist/ preview/v0.4.2/
           touch .nojekyll
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A
+          git add -A -- preview/v0.4.2
           if ! git diff --cached --quiet; then
             git commit -m "Publish Wilds from $GITHUB_SHA"
             git push origin HEAD:gh-pages

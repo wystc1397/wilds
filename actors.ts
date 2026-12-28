@@ -1,116 +1,14 @@
 import * as T from 'three'
 import { group, part, scene, shapes, shadow } from './art'
-import { PI, sin, cos, ground } from './terrain'
+import { PI, ground } from './terrain'
 const { rock, cone, cyl, gem } = shapes
 const navy = 0x18324a,
   gold = 0xf3ae40,
   red = 0xe93619,
   leather = 0x5e3426,
   linen = 0xffedc2
-export function hero() {
-  const root = group(scene),
-    body = group(root),
-    cape = group(body, 0, 1.48, -0.21)
-  const arms = [],
-    legs = []
-  for (const s of [-1, 1]) {
-    const l = group(body, s * 0.157, 0.86),
-      a = group(body, s * 0.347, 1.44)
-    legs.push(l)
-    arms.push(a)
-    part(l, navy, 0, -0.24, 0, 0.238, 0.47, 0.26)
-    part(l, leather, 0, -0.62, 0, 0.215, 0.42, 0.236)
-    part(l, 0x9a5327, 0, -0.47, 0, 0.252, 0.115, 0.28)
-    part(l, leather, 0, -0.78, 0.039, 0.24, 0.16, 0.36)
-    part(a, 0x166578, 0, -0.185, 0, 0.21, 0.425, 0.24)
-    part(a, linen, 0, -0.04, 0, 0.29, 0.285, 0.34, rock)
-    part(a, leather, 0, -0.47, 0, 0.198, 0.33, 0.22)
-    part(a, gold, 0, -0.364, 0, 0.223, 0.07, 0.241)
-    part(a, 0xe59a68, 0, -0.656, 0, 0.18, 0.19, 0.21, rock)
-  }
-  part(body, 0x136577, 0, 1.19, 0, 0.562, 0.71, 0.35)
-  part(
-    body,
-    0x12475d,
-    0,
-    0.87,
-    0,
-    0.73,
-    0.51,
-    0.5,
-    new T.CylinderGeometry(0.38, 0.52, 1, 8),
-  )
-  part(body, leather, 0, 0.996, 0, 0.646, 0.13, 0.425)
-  part(body, gold, 0, 1, 0.23, 0.16, 0.12, 0.04)
-  part(body, 0xffbd88, 0, 1.797, 0, 0.54, 0.56, 0.5, rock)
-  for (let s of [-1, 1])
-    part(body, navy, s * 0.106, 1.78, 0.246, 0.054, 0.082, 0.022)
-  part(body, 0x462432, 0, 1.99, -0.059, 0.716, 0.608, 0.676, rock)
-  for (let i = 0; i < 11; i++) {
-    const a = i * 0.571
-    part(
-      body,
-      i % 2 ? 0x71332b : 0x532635,
-      0.28 * sin(a),
-      1.965 + 0.15 * cos(a),
-      0.274 * cos(a),
-      0.218,
-      0.464,
-      0.195,
-      gem,
-    ).rotation.z = 0.29 * sin(a) + 0.22
-  }
-  part(body, 0x462030, 0, 2.302, -0.135, 0.286, 0.329, 0.34, rock)
-  part(body, gold, 0, 2.166, -0.121, 0.263, 0.094, 0.26, cyl)
-  part(body, red, 0, 1.543, 0, 0.84, 0.3, 0.72, rock)
-  for (let s of [-1, 1]) {
-    const scarf = part(
-      cape,
-      s < 0 ? red : 0xff6225,
-      s * 0.16,
-      -0.48,
-      -0.08,
-      0.272,
-      1.03,
-      0.052,
-    )
-    scarf.rotation.z = s * 0.17
-    part(cape, gold, s * 0.24, -0.886, -0.112, 0.272, 0.071, 0.052).rotation.z =
-      s * 0.17
-  }
-  part(cape, gold, 0, -0.264, -0.147, 0.216, 0.216, 0.069).rotation.z = PI / 4
-  part(cape, 0x164453, 0, -0.264, -0.19, 0.128, 0.128, 0.066).rotation.z =
-    PI / 4
-  for (const s of [-1, 1])
-    part(
-      cape,
-      linen,
-      s * 0.179,
-      -0.233,
-      -0.123,
-      0.18,
-      0.041,
-      0.046,
-    ).rotation.z = s * 0.62
-  const shield = group(arms[1], 0.108, -0.43, 0)
-  for (const [x, r, c] of [
-    [0, 0.84, gold],
-    [0.04, 0.74, navy],
-    [0.08, 0.49, 0x229896],
-    [0.12, 0.28, gold],
-  ]) {
-    part(shield, c, x, 0, 0, r, 0.09, r, cyl).rotation.z = PI / 2
-  }
-  const sword = group(arms[0], 0, -0.606, 0.07)
-  part(sword, leather, 0, 0, 0, 0.065, 0.07, 0.49)
-  part(sword, gold, 0, 0, 0.241, 0.42, 0.07, 0.107)
-  part(sword, 0xe1faff, 0, 0, 0.799, 0.148, 0.054, 1.04)
-  part(sword, 0x91cadd, 0.05, 0, 0.791, 0.054, 0.06, 1.05)
-  part(sword, 0xe1ffff, 0, 0, 1.306, 0.146, 0.21, 0.052, cone).rotation.x =
-    PI / 2
-  sword.rotation.x = -0.37
-  sword.rotation.y = -0.71
-  const bow = group(arms[1], 0, -0.61, 0.09)
+export function flightGear(body: T.Object3D, hand: T.Object3D) {
+  const bow = group(hand)
   for (const s of [-1, 1]) {
     part(bow, gold, 0, s * 0.418, -0.11, 0.055, 0.91, 0.072).rotation.x =
       -s * 0.42
@@ -138,8 +36,7 @@ export function hero() {
       -0.153
     part(wing, gold, 0.436, -0.396, 0, 0.062, 0.88, 0.062).rotation.z = -0.545
   }
-  const sh = shadow(scene, 0.69)
-  return { root, body, arms, legs, cape, shield, bow, wings, sword, sh }
+  return { bow, wings }
 }
 export function monster(kind: number) {
   const root = group(scene),
@@ -222,17 +119,52 @@ export function monster(kind: number) {
   const sh = shadow(scene, boss ? 5.9 : 1)
   return { root, body, limbs, sh }
 }
+
+const fruit = new T.SphereGeometry(0.49, 20, 14)
+const boxTop = new T.CylinderGeometry(
+  0.5,
+  0.5,
+  1,
+  18,
+  1,
+  false,
+  0,
+  Math.PI,
+).rotateZ(Math.PI / 2)
+const orb = new T.SphereGeometry(0.5, 10, 8)
 export function loot(x: number, z: number, type: number) {
   const g = group(scene, x, ground(x, z), z)
-  if (type === 0) {
-    part(g, leather, 0, 0.45, 0, 1.39, 0.82, 0.86)
-    part(g, 0xb74a20, 0, 0.83, 0, 1.44, 0.34, 0.91)
-    for (const s of [-1, 1]) part(g, gold, s * 0.5, 0.536, 0, 0.112, 1.01, 0.98)
-    part(g, gold, 0, 0.63, 0, 0.23, 0.32, 1.06)
+  if (!type) {
+    part(g, leather, 0, 0.34, 0, 1.4, 0.63, 0.81)
+    for (let j = 0; j < 3; j++)
+      part(g, 0x9f512e, 0, 0.17 + j * 0.18, 0, 1.39, 0.16, 0.83)
+    part(g, 0xb05222, 0, 0.65, 0, 1.41, 0.88, 0.85, boxTop)
+    for (const sign of [-1, 1]) {
+      const a = sign * 0.528
+      part(g, 0xb7863f, a, 0.35, 0, 0.12, 0.71, 0.89)
+      part(g, gold, a, 0.65, 0, 0.129, 0.91, 0.9, boxTop)
+      for (const h of [0.16, 0.51])
+        part(g, 0xfad685, a, h, 0.442, 0.06, 0.06, 0.06, orb)
+    }
+    part(g, gold, 0, 0.64, 0, 1.45, 0.045, 0.878)
+    part(g, 0x482d27, 0, 0.56, 0, 0.245, 0.29, 0.904)
+    part(g, gold, 0, 0.56, 0, 0.193, 0.248, 0.925)
+    part(g, navy, 0, 0.56, 0.47, 0.061, 0.102, 0.04, orb)
+    g.scale.setScalar(0.82)
+    g.rotation.y = -0.32
   } else {
-    part(g, red, 0, 0.38, 0, 0.56, 0.58, 0.56, rock)
-    part(g, 0x5ccb35, 0.11, 0.697, 0, 0.31, 0.144, 0.175, rock)
+    const apple = part(g, red, 0, 0.33, 0, 0.51, 0.53, 0.52, fruit)
+    apple.material = new T.MeshStandardMaterial({
+      color: 0xe32413,
+      roughness: 0.29,
+    })
+    part(g, leather, 0, 0.6, 0, 0.021, 0.16, 0.023, cyl).rotation.z = -0.3
+    part(g, 0x79a82a, 0.104, 0.618, 0, 0.235, 0.097, 0.156, orb).rotation.z =
+      0.38
   }
-  const spark = part(g, -0xffef8a, 0, 1.52, 0, 0.21, 0.38, 0.21, gem)
+  const spark = part(g, -0xffef9b, 0, 1.42, 0, 0.099, 0.26, 0.11, gem)
+  g.traverse((o) => {
+    if (o instanceof T.Mesh && o !== spark) o.castShadow = true
+  })
   return { g, spark, x, z, type }
 }

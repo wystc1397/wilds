@@ -1,0 +1,444 @@
+import * as T from 'three'
+import {
+  ground,
+  clamp,
+  sin,
+  cos,
+  PI,
+  hypot,
+  slope,
+  trail,
+  abs,
+} from './terrain'
+let seed = 84956
+const rand = () =>
+  ((seed = Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+export const clock = { value: 0 },
+  playerPos = { value: new T.Vector3() }
+const loader = new T.TextureLoader()
+function tile(name: string) {
+  const tex = loader.load('./world/' + name + '.jpg')
+  tex.wrapS = tex.wrapT = T.RepeatWrapping
+  tex.anisotropy = 4
+  return tex
+}
+const cliff = tile('rock_face_03'),
+  grass = tile('grass_path_2'),
+  soil = tile('brown_mud_02')
+const noise = new T.DataTexture(
+  Uint8Array.from({ length: 256 * 256 }, () => rand() * 256),
+  256,
+  256,
+  T.RedFormat,
+)
+noise.magFilter = noise.minFilter = T.LinearFilter
+noise.wrapS = noise.wrapT = T.RepeatWrapping
+noise.needsUpdate = true
+const heights = new Uint8Array(401 * 401)
+for (let i = 0; i < heights.length; i++)
+  heights[i] =
+    clamp(
+      (ground((i % 401) * 2 - 400, Math.floor(i / 401) * 2 - 400) + 32) / 160,
+    ) * 255
+const elevation = new T.DataTexture(heights, 401, 401, T.RedFormat)
+elevation.magFilter = elevation.minFilter = T.LinearFilter
+elevation.needsUpdate = true
+const wind = { t: clock, noiseMap: { value: noise } }
+const atmosphere = `
+uniform sampler2D noiseMap;
+uniform float t;
+float grain(vec2 uv){return texture2D(noiseMap,uv/256.).r;}
+float fbm(vec2 p){return .53*grain(p)+.27*grain(2.13*p)+.13*grain(4.5*p)+.07*grain(9.4*p);}
+vec3 haze(vec3 col,float dist){
+return mix(col,vec3(.735,.855,.96),1.-exp(-dist*(.00104+dist*.000012)));
+}
+`
+export function skyDome() {
+  return new T.Mesh(
+    new T.SphereGeometry(635, 36, 20),
+    new T.ShaderMaterial({
+      side: T.BackSide,
+      depthWrite: false,
+      uniforms: wind,
+      vertexShader:
+        'varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:
+        atmosphere +
+        `
+ varying vec3 v;
+ void main(){
+ vec3 d=normalize(v);float r=distance(d,normalize(vec3(-.66,.241,-1.)));
+ float air=smoothstep(-.08,.43,d.y);
+ vec3 c=mix(vec3(1.,.978,.84),vec3(.12,.52,.86),pow(air,.42));
+ vec2 p=d.xz/(max(.0,d.y)+.075)*1.8+vec2(t*.018,.1);
+ float n=fbm(p*.72)+.053*grain(p*18.);
+ float a=smoothstep(.51,.68,n);
+ float lum=smoothstep(.35,.66,fbm(p+vec2(.12,.35)));
+ c=mix(c,mix(vec3(.99,.99,1.),vec3(.68,.78,.91),lum*.85),a*smoothstep(-.05,.13,d.y));
+ c+=vec3(.56,.35,.12)*exp(-4.9*r)+.64*(1.-smoothstep(.039,.045,r))+.34*exp(-18.*r);
+ gl_FragColor=vec4(c,1.);}`,
+    }),
+  )
+}
+export function terrainShader(mat: T.MeshLambertMaterial) {
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, wind, {
+      grassTex: { value: grass },
+      rockTex: { value: cliff },
+      soilTex: { value: soil },
+    })
+    s.vertexShader =
+      'varying vec3 P;varying vec3 N;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n P=position;N=normal;',
+      )
+    s.fragmentShader =
+      atmosphere +
+      'varying vec3 P;varying vec3 N;uniform sampler2D grassTex,rockTex,soilTex;\n' +
+      s.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
+ vec3 weights=pow(abs(normalize(N)),vec3(4.));weights/=max(.001,dot(weights,vec3(1.)));
+ float dist=distance(cameraPosition,P);
+ float n=grain(P.xz*.35), detail=grain(P.xz*1.14);
+ float road=(1.-smoothstep(1.18,2.05,abs(P.x-12.*sin(P.z*.046)-4.*sin(P.z*.11))+n*.78))* (1.-smoothstep(150.,195.,abs(P.z)));
+ vec3 grassSample=texture2D(grassTex,P.xz*.195).rgb;
+ vec3 rockSample=weights.x*texture2D(rockTex,P.zy*.086).rgb+weights.y*texture2D(rockTex,P.xz*.086).rgb+weights.z*texture2D(rockTex,P.xy*.086).rgb;
+ float biome=grain(P.xz*.043);
+ vec3 meadow=mix(vec3(.094,.31,.059),vec3(.53,.674,.109),smoothstep(.08,.89,biome+.25*n-.09));
+ meadow*=.61+.91*grassSample.g+.18*detail;
+ vec3 earth=texture2D(soilTex,P.xz*.23).rgb;
+ meadow=mix(meadow,vec3(.74,.45,.198)*(.5+earth.r*1.32),road);
+ meadow=mix(vec3(.85,.67,.39)*(.69+earth.r),meadow,smoothstep(.35,1.85,P.y+.35*n));
+ float steep=1.-smoothstep(.63,.87,N.y+.16*(n-.5)+.09*(rockSample.g-.5));
+ vec3 stone=pow(rockSample,vec3(1.78))*mix(vec3(.77,.73,.69),vec3(.34,.47,.63),smoothstep(18.,82.,P.y));
+ vec3 base=mix(meadow,stone,steep);
+ base=mix(base,vec3(.81,.93,.99),smoothstep(66.,78.,P.y+8.*biome-14.*steep+rockSample.r*8.));
+ base*=.78+.26*smoothstep(.32,.66,grain(P.xz*.029+vec2(.028*t,0.)));
+ diffuseColor.rgb=base;
+ `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+ #include <normal_fragment_maps>
+ // Recover small-scale relief from the projected cliff and path textures.
+ float micro=(steep*rockSample.r+.29*grassSample.g+road*.4*earth.r);
+ vec3 tx=dFdx(-vViewPosition),ty=dFdy(-vViewPosition);
+ vec3 bx=cross(ty,normal),by=cross(normal,tx);
+ float det=dot(tx,bx);
+ vec3 bump=bx*dFdx(micro)+by*dFdy(micro);
+ normal=normalize(normal-sign(det)*bump*.048/max(abs(det),.00001)*(1.-smoothstep(18.,95.,dist)));
+ `,
+        )
+  }
+}
+export function lake() {
+  return new T.Mesh(
+    new T.PlaneGeometry(800, 800).rotateX(-PI / 2),
+    new T.ShaderMaterial({
+      uniforms: { ...wind, heightMap: { value: elevation }, hero: playerPos },
+      vertexShader:
+        'varying vec3 p; void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:
+        atmosphere +
+        `
+ varying vec3 p;uniform sampler2D heightMap;uniform vec3 hero;
+ float groundAt(vec2 x){return texture2D(heightMap,(x+401.)/802.).r*160.-32.;}
+ void main(){
+ vec2 uv=p.xz;vec3 eye=normalize(cameraPosition-p);
+ float d=distance(cameraPosition,p),depth=-groundAt(uv);
+ float n=grain(uv*vec2(.67,3.4)+vec2(t*.6,-t*.8)),w=grain(uv*vec2(1.23,6.1)+t*.8);
+ vec3 normal=normalize(vec3((n-.5)*.071,1.,(w+n-1.)*.089));
+ vec3 ray=reflect(-eye,normal);
+ vec3 reflection=mix(vec3(.91,.965,1.),vec3(.28,.71,.95),smoothstep(.02,.72,ray.y));
+ for(int i=1;i<=7;i++){
+ float l=float(i*i)*3.5;
+ if(groundAt(uv+ray.xz*l)>ray.y*l){reflection=mix(vec3(.08,.34,.36),vec3(.49,.64,.76),l/175.);break;}
+ }
+ vec3 col=mix(vec3(.3,.928,.773),vec3(.018,.54,.658),smoothstep(.0,14.,depth));
+ col=mix(col,reflection,.13+.78*pow(1.-max(0.,dot(normal,eye)),2.35));
+ float ripple=distance(hero.xz,uv);
+ float foam=(1.-smoothstep(.0,.48,abs(depth-.12-.26*sin(t*1.37+uv.y+n))))*.95;
+ foam+=smoothstep(.954,.992,.6*n+.4*w);
+ if(hero.y<0.)foam+=smoothstep(.7,1.,sin(14.*ripple-t*7.))*(1.-smoothstep(.3,2.,ripple));
+ col+=foam*vec3(.68,.86,.9)+vec3(1.,.9,.61)*pow(max(0.,dot(ray,normalize(vec3(-.66,.241,-1.)))),420.);
+ gl_FragColor=vec4(haze(col,d),1.);}`,
+    }),
+  )
+}
+
+// Paint branch and flower clusters into a local atlas. The camera-facing
+// layers retain fine silhouettes without transparent sorting or network I/O.
+function atlas() {
+  const c = document.createElement('canvas')
+  c.width = 1536
+  c.height = 512
+  const g = c.getContext('2d')!
+  function leaf(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    a: number,
+    col: string,
+  ) {
+    g.beginPath()
+    g.ellipse(x, y, w, h, a, 0, Math.PI * 2)
+    g.fillStyle = col
+    g.fill()
+  }
+  for (let k = 0; k < 2; k++) {
+    const pine = k === 1
+    g.save()
+    g.translate(256 + k * 512, 256)
+    for (let i = 0; i < 40; i++) {
+      const f = i / 40,
+        dx = pine
+          ? (rand() - 0.5) * 305 * (1 - f)
+          : cos(i * 2.4) * Math.sqrt(rand()) * 162,
+        dy = pine ? 167 - f * 365 : sin(i * 2.4) * Math.sqrt(rand()) * 135,
+        size = pine ? 20 + 56 * (1 - f) : 52 + 42 * rand()
+      for (let j = 0; j < 205; j++) {
+        const u = rand() * PI * 2,
+          r = Math.sqrt(rand()),
+          x = dx + cos(u) * r * size,
+          y =
+            dy +
+            sin(u) * r * size * 0.73 +
+            (pine ? abs(cos(u) * r) * size * 0.46 : 0)
+        const light = clamp(
+          0.68 - y * 0.00138 - x * 0.00053 - 0.28 * r + 0.25 * rand(),
+        )
+        leaf(
+          x,
+          y,
+          2.2 + rand() * 7,
+          1.7 + rand() * 3,
+          pine ? (x > 0 ? 0.57 : -0.57) : u + rand(),
+          `rgb(${light * 273},${85 + light * 170},${112 + light * 104})`,
+        )
+      }
+    }
+    g.restore()
+  }
+  for (let i = 0; i < 10; i++) {
+    const x = 1124 + rand() * 312,
+      y = 49 + rand() * 333
+    g.strokeStyle = '#769136'
+    g.lineWidth = 4
+    g.beginPath()
+    g.moveTo(1279, 512)
+    g.lineTo(x, y)
+    g.stroke()
+    for (let j = 0; j < 6; j++) {
+      const a = (j * PI) / 3
+      leaf(x + cos(a) * 18, y + sin(a) * 17, 18, 9, a, '#fffaef')
+    }
+    leaf(x, y, 10, 10, 0, '#ffbe17')
+  }
+  const tex = new T.CanvasTexture(c)
+  tex.colorSpace = T.SRGBColorSpace
+  return tex
+}
+const foliage = atlas()
+const trees: number[][] = []
+export function crown(
+  x: number,
+  y: number,
+  z: number,
+  s: number,
+  pine: boolean,
+  autumn: boolean,
+) {
+  const a = rand() * PI * 2
+  for (let i = 0; i < (pine ? 1 : 6); i++) {
+    const u = a + i * 2.4,
+      r = i === 0 || pine ? 0 : 1.61 * s
+    const col = new T.Color(
+      autumn ? 0xffa427 : pine ? 0x398769 : i ? 0x81b944 : 0xb2d552,
+    ).multiplyScalar(0.84 + rand() * 0.42)
+    trees.push([
+      x + r * sin(u),
+      y + s * (pine ? 4.16 : i ? 4 + rand() * 0.8 : 5.62),
+      z + r * cos(u),
+      s * (pine ? 4.6 : i ? 4.23 : 5.23),
+      s * (pine ? 8.55 : 4.5),
+      pine ? 1 : 0,
+      col.r,
+      col.g,
+      col.b,
+    ])
+  }
+}
+function sprites(data: number[][], flower = false) {
+  const g = new T.InstancedBufferGeometry(),
+    quad = new T.PlaneGeometry()
+  g.setIndex(quad.index)
+  g.setAttribute('position', quad.attributes.position)
+  g.setAttribute('uv', quad.attributes.uv)
+  const centers = new T.InstancedBufferAttribute(
+    new Float32Array(data.length * 3),
+    3,
+  )
+  const shape = new T.InstancedBufferAttribute(
+    new Float32Array(data.length * 3),
+    3,
+  )
+  const tint = new T.InstancedBufferAttribute(
+    new Float32Array(data.length * 3),
+    3,
+  )
+  for (const [i, row] of data.entries()) {
+    centers.setXYZ(i, row[0], row[1], row[2])
+    shape.setXYZ(i, row[3], row[4], row[5])
+    tint.setXYZ(i, row[6], row[7], row[8])
+  }
+  g.setAttribute('centerAt', centers)
+  g.setAttribute('shape', shape)
+  g.setAttribute('tint', tint)
+  g.instanceCount = data.length
+  const m = new T.Mesh(
+    g,
+    new T.ShaderMaterial({
+      uniforms: { ...wind, image: { value: foliage }, hero: playerPos },
+      vertexShader: `attribute vec3 centerAt,shape,tint;uniform vec3 hero;uniform float t;varying vec2 v;varying vec3 c;varying float d;
+ void main(){
+ vec3 p=centerAt; d=length(cameraPosition-p);
+ float fade=${flower ? '1.-smoothstep(12.,19.,distance(hero.xz,p.xz))' : 'smoothstep(1.1,3.3,d)'};
+ vec3 right=normalize(vec3(viewMatrix[0].x,0.,viewMatrix[2].x));
+ vec3 up=${flower ? 'vec3(0.,1.,0.)' : 'normalize(cross(right,normalize(p-cameraPosition)))'};
+ p+=right*(position.x*shape.x+.023*shape.y*sin(t*2.+centerAt.x+uv.y)*uv.y)+up*position.y*shape.y;
+ v=vec2((uv.x+shape.z)/3.,uv.y);c=tint*(.57+.65*uv.y);
+ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+ if(fade<.1)gl_Position=vec4(2.,2.,2.,1.);
+ }`,
+      fragmentShader: `uniform sampler2D image;varying vec2 v;varying vec3 c;varying float d;
+ void main(){
+ vec4 f=texture2D(image,v);
+ if(f.a<.43)discard;
+ gl_FragColor=vec4(mix(f.rgb*c,vec3(.5,.74,.89),1.-exp(-d*(.001+.000013*d))),1.);
+ #include <colorspace_fragment>
+ }`,
+    }),
+  )
+  m.frustumCulled = false
+  return m
+}
+export function canopy() {
+  return sprites(trees)
+}
+export function meadow(scene: T.Scene) {
+  const count = 36000
+  const g = new T.InstancedBufferGeometry()
+  g.setAttribute(
+    'position',
+    new T.Float32BufferAttribute(
+      [-0.5, 0, 0, 0.5, 0, 0, -0.28, 0.6, 0, 0.28, 0.6, 0, 0, 1, 0],
+      3,
+    ),
+  )
+  g.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4])
+  const centers = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3)
+  const seeds = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3)
+  g.setAttribute('centerAt', centers)
+  g.setAttribute('shape', seeds)
+  const m = new T.Mesh(
+    g,
+    new T.ShaderMaterial({
+      uniforms: { ...wind, hero: playerPos },
+      side: T.DoubleSide,
+      vertexShader: `attribute vec3 centerAt,shape;uniform float t;uniform vec3 hero;varying vec3 c;
+ void main(){
+ vec3 p=centerAt;
+ float height=position.y;
+ float breeze=sin(p.x*.93+p.z*.72+t*2.95)*.24+sin(p.z*2.25+t*3.5)*.069;
+ vec2 away=p.xz-hero.xz;float d=length(away);
+ float bend=1.-smoothstep(.13,.88,length(p-hero));
+ float len=shape.x*(1.-smoothstep(12.,17.,d));
+ p.y+=height*len*(1.-bend*.78);
+ p.xz+=height*height*len*(vec2(breeze+.23,.12)+shape.yz*.52+bend*away*2.);
+ p.xz+=shape.yz*position.x*(.037+len*.072);
+ float sun=.48+.32*sin(p.z*.45+.63*p.x)+breeze*.5;
+ c=mix(vec3(.038,.114,.012),mix(vec3(.28,.62,.047),vec3(.82,.92,.19),sun),height)*(.87+shape.z*.18);
+ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+ }`,
+      fragmentShader: `varying vec3 c;void main(){gl_FragColor=vec4(c,1.);
+ #include <colorspace_fragment>
+ }`,
+    }),
+  )
+  m.frustumCulled = false
+  scene.add(m)
+  const flowers = sprites(
+    Array.from({ length: 900 }, () => Array(9).fill(0)),
+    true,
+  )
+  scene.add(flowers)
+  const attrs = flowers.geometry.attributes
+  let prev = ''
+  return (x: number, z: number) => {
+    const X = Math.round(x / 6),
+      Z = Math.round(z / 6),
+      key = X + ',' + Z
+    if (prev === key) return
+    prev = key
+    let i = 0,
+      f = 0
+    for (let u = X - 3; u <= X + 3; u++)
+      for (let v = Z - 3; v <= Z + 3; v++) {
+        seed = u * 81827 + v * 9131 + 101
+        for (let j = 0; j < 144; j++) {
+          const a = (u + rand() - 0.5) * 6,
+            b = (v + rand() - 0.5) * 6,
+            h = ground(a, b)
+          if (
+            h < 0.74 ||
+            slope(a, b) > 0.8 ||
+            abs(a - trail(b)) < 1.46 ||
+            hypot(a, b - 40) < 5.2
+          )
+            continue
+          const len =
+            (0.24 + rand() * 0.37) * (0.9 + 0.22 * sin(a * 1.6 + b * 0.7))
+          for (let k = 0; k < 5; k++) {
+            const angle = rand() * PI * 2
+            centers.setXYZ(
+              i,
+              a + 0.24 * cos(angle),
+              h - 0.034,
+              b + 0.27 * sin(angle),
+            )
+            seeds.setXYZ(
+              i,
+              len * (0.63 + 0.63 * rand()),
+              cos(angle),
+              sin(angle),
+            )
+            i++
+          }
+          if (f < 900 && rand() < 0.093) {
+            attrs.centerAt.setXYZ(f, a, h + len * 0.58, b)
+            attrs.shape.setXYZ(f, len * 1.33, len * 1.5, 2)
+            const tone = rand()
+            attrs.tint.setXYZ(
+              f,
+              tone < 0.26 ? 0.56 : 1.2,
+              tone < 0.26 ? 0.32 : tone < 0.54 ? 0.66 : 1.2,
+              tone < 0.26 ? 1.45 : tone < 0.54 ? 0.04 : 1.12,
+            )
+            f++
+          }
+        }
+      }
+    centers.needsUpdate = seeds.needsUpdate = true
+    g.instanceCount = i
+    flowers.geometry.instanceCount = f
+    attrs.centerAt.needsUpdate =
+      attrs.shape.needsUpdate =
+      attrs.tint.needsUpdate =
+        true
+  }
+}
