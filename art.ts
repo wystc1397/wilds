@@ -1,5 +1,7 @@
 import {
   clock,
+  skyState,
+  motes,
   playerPos,
   skyDome,
   terrainShader,
@@ -248,7 +250,34 @@ function tree(x: number, z: number, s: number, autumn = false) {
   g.scale.setScalar(s)
   g.rotation.y = rnd() * 6
   const pine = !autumn && rnd() < 0.34
-  part(g, 0x614234, 0, 1.22, 0, 0.45, 3.65, 0.57, cyl).rotation.z = 0.059
+  for (let j = 0; j < 3; j++) {
+    const a = j * 2.094
+    const root = part(
+      g,
+      0x644433,
+      sin(a) * 0.33,
+      0.15,
+      cos(a) * 0.33,
+      0.29,
+      1.31,
+      0.32,
+      cyl,
+    )
+    root.rotation.order = 'YXZ'
+    root.rotation.y = a
+    root.rotation.x = -0.98
+  }
+  part(
+    g,
+    0x614234,
+    0,
+    1.22,
+    0,
+    0.45,
+    pine ? 2.96 : 3.65,
+    0.57,
+    cyl,
+  ).rotation.z = 0.059
   if (!pine)
     for (const side of [-1, 1])
       part(
@@ -297,6 +326,63 @@ for (let i = 0; i < 9; i++) {
   for (const s of [-1, 1])
     part(bird, 0x25344a, s * 0.52, 0, 0, 1.25, 0.13, 0.51, gem)
 }
+// A ruined aqueduct by the lake. Its supports participate in the same
+// obstacle grid as trees. No changes to the seeded pickup distribution.
+function valley() {
+  const limestone = 0xc8ba92,
+    shale = 0x737772
+  const z = -58
+  for (let i = 0; i < 5; i++) {
+    const x = -77 + i * 12
+    const bottom = ground(x, z)
+    const top = i === 0 ? 17 : 21
+    for (let h = bottom - 1; h < top; h += 3.4) {
+      const w = 3.3 + Math.max(0, (14 - h) * 0.043)
+      part(decor, h > 13 ? limestone : shale, x, h, z, w, 3.45, w * 0.84)
+    }
+    obstacles.push({ x, z, h: top - bottom + 1, r: 2 })
+    part(decor, 0x89876b, x, 14, z, 4.65, 1.2, 4.1)
+    part(decor, limestone, x, top, z, 4.1, 1.24, 3.74)
+    if (i === 0 || i === 4) continue
+    for (let k = 0; k <= 12; k++) {
+      const a = (PI * (k + 0.5)) / 13
+      part(
+        decor,
+        k === 6 ? 0xf6db91 : limestone,
+        x + 6 + cos(a) * 5,
+        14 + sin(a) * 5,
+        z,
+        1.72,
+        2.16,
+        2.8,
+      ).rotation.z = a - PI * 0.5
+    }
+    part(decor, shale, x + 6, 20.7, z, 12.2, 1.38, 3.7)
+    part(decor, 0x718752, x + 6, 21.47, z, 12.25, 0.27, 3.8)
+    for (const dx of [2, 6, 10])
+      part(decor, limestone, x + dx, 22, z, 1.2, 1.75, 2.8)
+  }
+  // Distant wind-shaped fir groves fill gaps between the rocky ridges.
+  for (let i = 1; i <= 1700; i++) {
+    const x = sin(i * 78.91) * 212,
+      z = cos(i * 41.65) * 156 - 59
+    const y = ground(x, z)
+    if (
+      y < 7 ||
+      y > 63 ||
+      slope(x, z) > 0.92 ||
+      hypot(x, z - 87) < 24 ||
+      hypot(x, z - 40) < 15 ||
+      abs(x - trail(z)) < 5 ||
+      sin(x * 0.124) + cos(z * 0.12) < 0.25
+    )
+      continue
+    const h = 2.4 + 1.45 * sin(i * 1.3)
+    crown(x, y, z, h * 0.128, true, x > 98 && i % 3 === 1)
+    part(decor, 0x503727, x, y + h * 0.22, z, 0.16, h * 0.55, 0.15, cyl)
+  }
+}
+
 function scenery() {
   for (let i = 0; i < 4400; i++) {
     let x = rnd() * 760 - 380,
@@ -389,18 +475,18 @@ function scenery() {
     new T.Mesh(
       falls,
       new T.ShaderMaterial({
-        uniforms: { t: time },
+        uniforms: { t: time, skyState },
         side: T.DoubleSide,
         vertexShader:
           'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-        fragmentShader: `uniform float t;varying vec2 q;void main(){
+        fragmentShader: `uniform float t;uniform vec3 skyState;varying vec2 q;void main(){
  float u=q.x+.01*sin(q.y*18.-t*3.);
  float v=q.y*17.-t*3.4;
  float w=.5+.17*sin(u*18.+v*.32)+.09*sin(41.*u+sin(v))+.11*sin(93.*u+sin(v*2.));
  float rim=min(u,1.-u);
  if(rim<.07*w+.037*sin(v*1.6))discard;
  float champagne=smoothstep(.25,.7,q.y)*.45+.22*sin(61.*u+v)+.22*cos(u*27.);
- gl_FragColor=vec4(mix(vec3(.36,.72,.83),vec3(.94,1.,1.),w+champagne),1.);}`,
+ gl_FragColor=vec4(mix(vec3(.36,.72,.83),vec3(.94,1.,1.),w+champagne)*mix(vec3(.36,.5,.74),vec3(1.),skyState.x),1.);}`,
       }),
     ),
   )
@@ -410,7 +496,8 @@ function scenery() {
     if (ground(x, z) < 0.4)
       part(decor, -0xedffff, x, 0.2, z, 3, rnd() * 2, 2, rock)
   }
-  scene.add(canopy())
+  valley()
+  scene.add(canopy(), motes())
   batch(decor, 180)
   const spray = new Float32Array(240 * 3)
   for (let i = 0; i < spray.length; i += 3) {
@@ -425,7 +512,7 @@ function scenery() {
     new T.Points(
       vapor,
       new T.ShaderMaterial({
-        uniforms: { t: time },
+        uniforms: { t: time, skyState },
         transparent: true,
         depthWrite: false,
         vertexShader: `uniform float t;varying float life;

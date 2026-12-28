@@ -55,7 +55,7 @@ export function weather(
     .lerp(day, light)
     .lerp(dusk, gold * 0.75)
     .lerp(cloud, wet * 0.6)
-  fog.density = 0.00442 + wet * 0.003
+  fog.density = 0.0038 + wet * 0.003
   rain.visible = wet > 0.01
   if (rain.visible) {
     rain.position.set(x, y - 5, z)

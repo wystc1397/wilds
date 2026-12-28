@@ -2008,7 +2008,7 @@ function panel(mode: string) {
     footer.append(assistButton)
     content.append(
       document.createElement('br'),
-      '0.9.1　' + lastRate + ' FPS　' + screen.width + ' × ' + screen.height,
+      '0.9.2　' + lastRate + ' FPS　' + screen.width + ' × ' + screen.height,
     )
     button(muted ? '开启音效' : '关闭音效', () => {
       toggle()

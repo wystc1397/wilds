@@ -71,12 +71,13 @@ export function skyDome() {
  void main(){
  vec3 d=normalize(v);float r=distance(d,normalize(vec3(-.66,.241,-1.)));
  float air=smoothstep(-.08,.43,d.y);
- vec3 c=mix(vec3(1.,.978,.84),vec3(.035,.49,.93),pow(air,.42));
+ vec3 c=mix(vec3(1.,.978,.84),vec3(.04,.41,.83),pow(air,.42));
  vec2 p=d.xz/(max(.0,d.y)+.075)*1.8+vec2(t*.018,.1);
- float n=fbm(p*.72)+.053*grain(p*18.);
- float a=smoothstep(.53,.58,n);
+ float n=fbm(p*.72)+.064*grain(p*18.)+.05*grain(p*6.);
+ float a=smoothstep(.52,.56,n);
  float lum=smoothstep(.35,.66,fbm(p+vec2(.12,.35)));
  c=mix(c,mix(vec3(.99,.99,1.),vec3(.68,.78,.91),smoothstep(.48,.58,lum)*.68),a*smoothstep(-.05,.13,d.y));
+ c+=smoothstep(.515,.55,n)*(1.-smoothstep(.55,.64,n))*vec3(.2,.142,.07);
  c+=vec3(.56,.35,.12)*exp(-4.9*r)+.64*(1.-smoothstep(.039,.045,r))+.34*exp(-18.*r);
  float light=skyState.x;
  vec3 stars=mix(vec3(.26,.32,.53),vec3(.032,.058,.16),air);
@@ -123,10 +124,23 @@ export function terrainShader(mat: T.MeshLambertMaterial) {
  meadow=mix(vec3(.85,.67,.39)*(.69+earth.r),meadow,smoothstep(.35,1.85,P.y+.35*n));
  float steep=1.-smoothstep(.63,.87,N.y+.16*(n-.5)+.09*(rockSample.g-.5));
  vec3 stone=mix(vec3(.23,.285,.36),vec3(.51,.56,.61),smoothstep(.40,.46,rockSample.g*.32+biome*.35+N.y*.42));
- stone*=.89+.19*rockSample;
+ vec2 wall=vec2(P.x*.118+P.z*.149,P.y*.25+biome*2.);
+ float stratum=grain(wall)+.37*grain(wall*2.78);
+ float cracks=smoothstep(.45,.74,stratum+rockSample.r*.3);
+ stone=mix(vec3(.117,.149,.196),vec3(.42,.43,.431),cracks);
+ float ledge=fract(P.y*.38+.16*sin(P.x*.65+P.z*.38)+.39*stratum);
+ float cut=1.-.23*cracks*(1.-smoothstep(.01,.11,ledge));
+ stone*=cut*(.57+.98*rockSample+.23*detail);
+ stone+=vec3(.12,.098,.074)*smoothstep(.89,.99,ledge)*cracks;
+ float shelf=smoothstep(.30,.82,N.y-.22*stratum+.24*biome);
+ stone=mix(stone,meadow*.73,shelf*.74);
+ vec3 ochre=mix(vec3(.44,.178,.11),vec3(.93,.54,.26),cracks);
+ stone=mix(stone,ochre,.74*smoothstep(137.,171.,-P.z)*(1.-smoothstep(38.,69.,P.y)));
  vec3 base=mix(meadow,stone,steep);
  base=mix(base,vec3(.81,.93,.99),smoothstep(66.,78.,P.y+8.*biome-14.*steep+rockSample.r*8.));
- base*=.78+.26*smoothstep(.32,.66,grain(P.xz*.029+vec2(.028*t,0.)));
+ base*=.63+.43*smoothstep(.3,.64,grain(P.xz*.038+vec2(.085*t,0.)));
+ base*=1.-.23*skyState.z;
+ base=mix(base,vec3(.12,.22,.36),smoothstep(90.,315.,dist)*.23);
  diffuseColor.rgb=base;
  `,
       )
@@ -148,7 +162,10 @@ export function lake() {
  vec2 uv=p.xz;vec3 eye=normalize(cameraPosition-p);
  float d=distance(cameraPosition,p),depth=-groundAt(uv);
  float n=grain(uv*vec2(.67,3.4)+vec2(t*.6,-t*.8)),w=grain(uv*vec2(1.23,6.1)+t*.8);
- vec3 normal=normalize(vec3((n-.5)*.071,1.,(w+n-1.)*.089));
+ float wave=sin(uv.y*2.1+uv.x*.43+t*1.34+w*5.);
+ float jitter=grain(uv*4.5+vec2(t*.34,t*.79));
+ vec3 normal=normalize(vec3((n-.5)*.062,1.,(w+n-1.)*.064+.013*wave));
+ normal.xz+=(jitter-.5)*skyState.z*.092;
  vec3 ray=reflect(-eye,normal);
  vec3 reflection=mix(vec3(.91,.965,1.),vec3(.28,.71,.95),smoothstep(.02,.72,ray.y));
  for(int i=1;i<=7;i++){
@@ -159,8 +176,14 @@ export function lake() {
  col=mix(col,reflection,.13+.78*pow(1.-max(0.,dot(normal,eye)),2.35));
  float ripple=distance(hero.xz,uv);
  float foam=(1.-smoothstep(.0,.48,abs(depth-.12-.26*sin(t*1.37+uv.y+n))))*.95;
+ foam+=.58*(1.-smoothstep(.03,.19,abs(depth-.84-.24*wave)))*smoothstep(.23,.74,w);
+ col*=.87+.2*grain(uv*.124+vec2(t*.038,0.));
  foam+=smoothstep(.835,.9,.6*n+.4*w)*.6;
  if(hero.y<0.)foam+=smoothstep(.7,1.,sin(14.*ripple-t*7.))*(1.-smoothstep(.3,2.,ripple));
+ float lace=sin(uv.x*1.3+uv.y*2.+t*.91+6.*w);
+ float streak=smoothstep(.91,.997,lace)*smoothstep(.62,.84,jitter+n*.29);
+ col+=streak*vec3(.32,.44,.43)*(1.-smoothstep(0.,110.,d));
+ col=mix(col,vec3(.98,.65,.35),skyState.y*.35*pow(1.-max(0.,dot(eye,normal)),2.));
  col+=foam*vec3(.68,.86,.9)+vec3(1.,.9,.61)*pow(max(0.,dot(ray,normalize(vec3(-.66,.241,-1.)))),420.);
  gl_FragColor=vec4(haze(col,d)*mix(vec3(.36,.46,.68),vec3(1.),skyState.x),1.);}`,
     }),
@@ -351,13 +374,13 @@ export function meadow(scene: T.Scene) {
  void main(){
  vec3 p=centerAt;
  float height=position.y;
- float breeze=sin(p.x*.93+p.z*.72+t*2.95)*.24+sin(p.z*2.25+t*3.5)*.069;
+ float breeze=.39*sin(.45*p.x+.28*p.z+t*1.74)+sin(p.x*.93+p.z*.72+t*2.95)*.24+sin(p.z*2.25+t*3.5)*.069;
  vec2 away=p.xz-hero.xz;float d=length(away);
  float bend=1.-smoothstep(.13,.88,length(p-hero));
  float len=shape.x*(1.-smoothstep(12.,17.,d));
  p.y+=height*len*(1.-bend*.78);
  p.xz+=height*height*len*(vec2(breeze+.23,.12)+shape.yz*.52+bend*away*2.);
- p.xz+=shape.yz*position.x*(.037+len*.072);
+ p.xz+=shape.yz*position.x*(.027+len*.052);
  float sun=.48+.32*sin(p.z*.45+.63*p.x)+breeze*.5;
  c=mix(vec3(.038,.114,.012),mix(vec3(.28,.62,.047),vec3(.82,.92,.19),sun),height)*(.87+shape.z*.18);
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -416,7 +439,7 @@ export function meadow(scene: T.Scene) {
             )
             i++
           }
-          if (f < 900 && rand() < 0.093) {
+          if (f < 900 && rand() < 0.152) {
             attrs.centerAt.setXYZ(f, a, h + len * 0.58, b)
             attrs.shape.setXYZ(f, len * 1.33, len * 1.5, 2)
             const tone = rand()
@@ -438,4 +461,41 @@ export function meadow(scene: T.Scene) {
       attrs.tint.needsUpdate =
         true
   }
+}
+
+// Drifting seeds by day, fireflies at dusk. One draw, no CPU particle updates.
+export function motes() {
+  const g = new T.BufferGeometry()
+  const dots = new Float32Array(192 * 3)
+  for (let i = 0; i < dots.length; i++)
+    dots[i] = (Math.sin(i * 32.165 + 1.73) * 15893.23) % 1
+  g.setAttribute('position', new T.BufferAttribute(dots, 3))
+  const m = new T.Points(
+    g,
+    new T.ShaderMaterial({
+      uniforms: { ...wind, hero: playerPos },
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      vertexShader: `uniform float t;uniform vec3 hero,skyState;
+    varying float brightness;
+    void main(){
+      vec3 p=position*vec3(14.,3.,14.);
+      p.x+=t*.47;p.z+=sin(t*.7+position.z*12.);
+      p.xz=hero.xz+mod(p.xz-hero.xz+14.,28.)-14.;
+      p.y+=hero.y+2.7+.36*sin(t*1.9+position.y*22.);
+      vec4 view=modelViewMatrix*vec4(p,1.);
+      brightness=(1.-smoothstep(8.,14.,distance(hero.xz,p.xz)))*smoothstep(1.,4.,-view.z)*(.66+.33*sin(t*2.5+p.x))* (1.-skyState.z);
+      gl_PointSize=clamp(65./max(.1,-view.z),1.,14.)*(1.25-.56*skyState.x);
+      gl_Position=projectionMatrix*view;
+    }`,
+      fragmentShader: `uniform vec3 skyState;varying float brightness;
+    void main(){
+      float r=length(gl_PointCoord-.5);
+      gl_FragColor=vec4(mix(vec3(.72,1.,.16),vec3(1.,.89,.6),skyState.x),brightness*(exp(-65.*r*r)+.26*exp(-12.*r*r)));
+    }`,
+    }),
+  )
+  m.frustumCulled = false
+  return m
 }

@@ -1,4 +1,4 @@
-# 风境 · Wilds V0.9.1
+# 风境 · Wilds V0.9.2
 
 [正式站](https://wystc1397.github.io/wilds/) · [构建与部署](https://github.com/wystc1397/wilds/actions/workflows/pages.yml)
 
@@ -95,3 +95,7 @@ Three.js 渲染。lan.ts 和 lanFace.ts 装配 Blender 网格并生成表情，l
 方向闪避根据移动输入与角色朝向选择前后左右。脚底贴坡、起停倾斜、攀爬时屈膝、飞行侧倾和挥击转体叠加在原动作上。授权动作库包含 40 段，部分供后续交互使用。执行 `node scripts/poses.cjs` 渲染动作检查图。
 
 ![动作库抽帧](screenshots/v09/poses.png)
+
+## V0.9.2 · 镜湖远景
+
+镜湖畔增加残破石拱和林带，山壁着色结合岩层、坡度、植被与海拔。水面加入波纹、阵雨扰动和霞光，草地使用阵风，空中光点随昼夜变化。
