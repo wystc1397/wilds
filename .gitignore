@@ -1,0 +1,7 @@
+node_modules
+dist
+*.local
+
+play-lan.png
+Wilds-*.zip
+.DS_Store
