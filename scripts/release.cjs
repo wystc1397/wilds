@@ -23,7 +23,7 @@ const assert = require('node:assert/strict')
     const hp = () =>
       p.locator('#enemy i').evaluate((e) => parseFloat(e.style.width))
     const snap = (name) =>
-      p.screenshot({ path: '/tmp/v50-' + name + '.jpg', quality: 92 })
+      p.screenshot({ path: '/tmp/v51-' + name + '.jpg', quality: 92 })
     await p.addInitScript(() => {
       // Seed after the previous page's pagehide autosave.
       const preset = sessionStorage.getItem('preset')
@@ -48,7 +48,7 @@ const assert = require('node:assert/strict')
     })
     await p.goto(url)
     await ready()
-    assert.match(await p.title(), /0\.5\.0/)
+    assert.match(await p.title(), /0\.5\.1/)
     const saved = () =>
       p.evaluate(() => JSON.parse(localStorage.getItem('windRealm-v050')))
     assert.equal((await saved()).power, 3)

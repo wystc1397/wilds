@@ -110,68 +110,12 @@ function portrait(mood: Expression) {
     )
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
+  tex.flipY = false // glTF texture coordinates
   tex.anisotropy = 2
   return tex
 }
 
-export function face(head: T.Object3D) {
-  // Height, half-width, depth at forehead/cheek, depth at ear.
-  const rings = [
-    [-0.01, 0.005, 0.156, 0.15],
-    [0.002, 0.067, 0.184, 0.08],
-    [0.038, 0.146, 0.212, 0.005],
-    [0.08, 0.19, 0.222, -0.024],
-    [0.113, 0.21, 0.229, -0.028],
-    [0.122, 0.207, 0.23, -0.028],
-    [0.14, 0.212, 0.231, -0.027],
-    [0.177, 0.219, 0.23, -0.021],
-    [0.22, 0.222, 0.224, -0.02],
-    [0.275, 0.222, 0.217, -0.02],
-    [0.31, 0.211, 0.202, -0.02],
-    [0.351, 0.19, 0.176, -0.02],
-    [0.383, 0.12, 0.118, -0.02],
-    [0.399, 0.01, 0.04, -0.02],
-  ]
-  const pos: number[] = [],
-    uv: number[] = [],
-    idx: number[] = [],
-    colors: number[] = []
-  const steps = 64
-  for (const [j, [y, w, front, base]] of rings.entries()) {
-    for (let i = 0; i <= steps; i++) {
-      const a = (i / steps - 0.5) * 2 * Math.PI,
-        x = w * Math.sin(a),
-        z = Math.cos(a)
-      const nose =
-        0.015 * Math.exp(-((x * x) / 0.00034 + (y - 0.118) ** 2 / 0.00075))
-      pos.push(
-        x,
-        y,
-        base + (z > 0 ? (front - base) * z ** 0.79 + nose : 0.142 * z),
-      )
-      uv.push(0.5 + (z > 0 ? x : Math.sign(x) * w) * 2, (y + 0.01) / 0.46)
-      const shade = T.MathUtils.smoothstep(z, 0.12, 0.58)
-      const chin = T.MathUtils.smoothstep(y, 0, 0.04)
-      colors.push(
-        0.75 + 0.25 * shade,
-        0.52 + 0.48 * shade * chin,
-        0.48 + 0.52 * shade * chin,
-      )
-      if (i && j) {
-        const n = j * (steps + 1) + i
-        idx.push(n - steps - 2, n - steps - 1, n, n - steps - 2, n, n - 1)
-      }
-    }
-  }
-  const geo = new T.BufferGeometry()
-  for (const [name, data, size] of [
-    ['position', pos, 3],
-    ['uv', uv, 2],
-    ['color', colors, 3],
-  ] as const)
-    geo.setAttribute(name, new T.Float32BufferAttribute(data, size))
-  geo.setIndex(idx)
-  geo.computeVertexNormals()
+export function face(head: T.Object3D, geo: T.BufferGeometry) {
   const textures = new Map<Expression, T.CanvasTexture>()
   function get(mood: Expression) {
     if (!textures.has(mood)) textures.set(mood, portrait(mood))

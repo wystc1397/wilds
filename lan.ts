@@ -4,10 +4,12 @@ import { tunic } from './tunic'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
-type Point = [number, number, number]
-
 // Each joint gets one batch of colored shapes, including the small trim.
-export function dressLan(body: T.Object3D, bone: (key: string) => T.Object3D) {
+export function dressLan(
+  body: T.Object3D,
+  bone: (key: string) => T.Object3D,
+  parts: T.Object3D,
+) {
   const club = bone('1H_Sword') as T.Mesh,
     shield = bone('Badge_Shield') as T.Mesh
   const removed: T.Mesh[] = []
@@ -99,17 +101,6 @@ export function dressLan(body: T.Object3D, bone: (key: string) => T.Object3D) {
       z,
     )
   }
-  function line(c: number, r: number, ...pts: Point[]) {
-    add(
-      new T.TubeGeometry(
-        new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(...p))),
-        pts.length * 3,
-        r,
-        7,
-      ),
-      c,
-    )
-  }
   function box(
     c: number,
     x: number,
@@ -123,11 +114,9 @@ export function dressLan(body: T.Object3D, bone: (key: string) => T.Object3D) {
   }
   const sand = 0xffdfaa,
     teal = 0x165361,
-    sea = 0x16b6c0,
     skin = 0xffca91,
     leather = 0x995532,
     dark = 0x452b25,
-    hair = 0x493029,
     ink = 0x201c29,
     gold = 0xffb52c
   joint = bone('chest')
@@ -217,199 +206,28 @@ export function dressLan(body: T.Object3D, bone: (key: string) => T.Object3D) {
   }
   joint = bone('head')
   band(skin, 0.012, 0.153, 0.088, 0.083)
-  const blink = face(joint)
-  function lock(color: number, r: number, ...points: Point[]) {
-    const curve = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)))
-    const geo = new T.TubeGeometry(curve, 18, r, 10)
-    const pos = geo.attributes.position
-    for (let j = 0; j < 19; j++) {
-      const t = j / 18,
-        p = curve.getPointAt(t),
-        scale = 0.03 + 0.97 * Math.pow(Math.sin(Math.PI * t), 0.68)
-      for (let i = j * 11; i < j * 11 + 11; i++) {
-        pos.setXYZ(
-          i,
-          p.x + (pos.getX(i) - p.x) * scale,
-          p.y + (pos.getY(i) - p.y) * scale,
-          p.z + (pos.getZ(i) - p.z) * scale,
-        )
-      }
-    }
-    geo.computeVertexNormals()
-    add(geo, color)
+  // The Blender scene lays the parts out for inspection. Each mesh is
+  // authored about its own pivot, so use only its local geometry here.
+  function part(name: string) {
+    const model = parts.getObjectByName(name)
+    if (!(model instanceof T.Mesh) || !model.geometry.attributes.color)
+      throw new Error('Missing Lan mesh or paint: ' + name)
+    return model.geometry as T.BufferGeometry
   }
-  oval(hair, 0, 0.24, -0.048, 0.257, 0.239, 0.234)
-  for (const s of [-1, 1]) {
-    lock(
-      0x42291f,
-      0.056,
-      [0.018, 0.376, 0.141],
-      [s * 0.087, 0.353, 0.168],
-      [s * 0.173, 0.292, 0.134],
-      [s * 0.21, 0.187, 0.098],
-    )
-    oval(hair, s * 0.183, 0.279, 0.059, 0.069, 0.129, 0.09)
-    oval(skin, s * 0.226, 0.133, 0.007, 0.043, 0.062, 0.037)
-    oval(0xd58a61, s * 0.264, 0.135, 0.007, 0.008, 0.04, 0.022)
-    lock(
-      skin,
-      0.009,
-      [s * 0.269, 0.11, 0.012],
-      [s * 0.27, 0.146, 0.009],
-      [s * 0.268, 0.157, -0.009],
-    )
-    lock(
-      0x492c24,
-      0.048,
-      [0.032, 0.368, 0.169],
-      [s * 0.103, 0.397, 0.176],
-      [s * 0.204, 0.319, 0.136],
-      [s * 0.235, 0.16, 0.072],
-    )
-    lock(
-      0x6a4132,
-      0.017,
-      [0.032, 0.365, 0.199],
-      [s * 0.117, 0.372, 0.21],
-      [s * 0.201, 0.287, 0.158],
-      [s * 0.218, 0.197, 0.086],
-    )
-    lock(
-      0x37201c,
-      0.022,
-      [0.032, 0.376, 0.198],
-      [s * 0.139, 0.311, 0.2],
-      [s * 0.18, 0.163, 0.167],
-      [s * 0.192, 0.041, 0.148],
-      [s * 0.154, -0.033, 0.148],
-    )
-    for (let i = 0; i < 4; i++) {
-      const a = i * 0.44
-      const x = 0.254 * Math.cos(a),
-        z = -0.048 - 0.23 * Math.sin(a)
-      line(
-        i % 2 ? 0x352021 : 0x58382c,
-        0.032,
-        [0.018, 0.447, 0.06 - i * 0.057],
-        [s * x * 0.66, 0.424, z * 0.68],
-        [s * x, 0.301, z],
-        [s * x * 0.8, 0.202, z - 0.077],
-        [0, 0.096, -0.26],
-      )
-    }
-    lock(
-      0x845642,
-      0.009,
-      [s * 0.056, 0.448, 0.118],
-      [s * 0.155, 0.412, 0.145],
-      [s * 0.212, 0.337, 0.122],
-    )
-    lock(
-      0x321e19,
-      0.013,
-      [s * 0.093, 0.44, 0.109],
-      [s * 0.204, 0.363, 0.136],
-      [s * 0.251, 0.214, 0.09],
-      [s * 0.234, 0.104, 0.073],
-    )
-    lock(
-      0x89583d,
-      0.009,
-      [0.038, 0.421, 0.16],
-      [s * 0.106, 0.429, 0.19],
-      [s * 0.188, 0.385, 0.177],
-      [s * 0.233, 0.302, 0.144],
-    )
-    lock(
-      0x2d1d1b,
-      0.013,
-      [0.022, 0.441, 0.05],
-      [s * 0.172, 0.421, 0.016],
-      [s * 0.259, 0.319, -0.025],
-      [s * 0.221, 0.172, -0.162],
-      [s * 0.048, 0.087, -0.277],
-    )
-    line(
-      hair,
-      0.045,
-      [0, 0.395, 0.125],
-      [s * 0.117, 0.395, 0.154],
-      [s * 0.223, 0.29, 0.119],
-      [s * 0.233, 0.204, 0.07],
-    )
-  }
+  const blink = face(joint, part('Visage'))
+  const locks = new T.Mesh(part('Locks'), fabric)
+  locks.castShadow = true
+  joint.add(locks)
   const tail = new T.Group()
   tail.position.set(0, 0.105, -0.238)
   joint.add(tail)
-  joint = tail
-  line(teal, 0.075, [0, 0.017, 0], [0, -0.018, -0.052], [0, -0.038, -0.066])
-  for (let i = -2; i <= 2; i++) {
-    const x = i * 0.036
-    lock(
-      [dark, hair, 0x603c30, hair, dark][i + 2],
-      0.056,
-      [0, -0.024, -0.066],
-      [x, -0.198, -0.119],
-      [x, -0.4, -0.134],
-      [x * 0.5, -0.664 + Math.abs(i) * 0.042, -0.113],
-    )
-  }
-  for (const s of [-1, 1]) {
-    const x = s * 0.037
-    line(sea, 0.011, [0, 0, -0.111], [x, -0.15, -0.164], [x, -0.29, -0.192])
-    oval(sea, x, -0.3, -0.193, 0.021, 0.023, 0.021)
-    oval(gold, x, -0.327, -0.193, 0.015, 0.015, 0.015)
-    band(teal, -0.37, 0.078, 0.021, 0.009, 1, x, -0.194)
-  }
-  joint = club
-  line(
-    0x97603b,
-    0.049,
-    [0, -0.21, 0],
-    [0, 0.3, 0],
-    [0.048, 0.62, 0],
-    [-0.017, 0.95, 0],
-    [0, 1.39, 0],
-  )
-  oval(0xac7141, 0, 1.354, 0, 0.072, 0.073, 0.071)
-  line(leather, 0.028, [0.04, 0.61, 0], [0.11, 0.69, 0], [0.148, 0.759, 0])
-  line(
-    leather,
-    0.024,
-    [-0.01, 1.04, 0],
-    [-0.069, 1.095, 0.02],
-    [-0.11, 1.116, 0.02],
-  )
-  for (let i = 0; i < 8; i++)
-    band(i % 2 ? 0xf3ce89 : 0xc58e48, -0.16 + i * 0.047, 0.046, 0.057, 0.059)
-  joint = shield
   shield.rotation.y = -0.34
-  add(
-    new T.CylinderGeometry(0.343, 0.343, 0.063, 32).rotateX(Math.PI / 2),
-    dark,
-  )
-  for (let i = -3; i <= 3; i++) {
-    const x = i * 0.093
-    box(
-      i % 2 ? 0xbd7f48 : 0xda9959,
-      x,
-      0,
-      0.027,
-      0.089,
-      2 * Math.sqrt(0.34 ** 2 - x * x),
-      0.043,
-    )
-  }
-  for (const s of [-1, 1]) {
-    box(leather, 0, 0.158 * s, 0.064, 0.593, 0.05, 0.042)
-    box(leather, 0, 0.158 * s, -0.05, 0.593, 0.05, 0.04)
-    for (const x of [-0.218, 0.218])
-      box(0xefc57a, x, 0.158 * s, 0.086, 0.029, 0.09, 0.023)
-  }
-  box(dark, 0, 0, -0.104, 0.06, 0.37, 0.135)
+  pieces.set(tail, [part('Ponytail')])
+  pieces.set(club, [part('Branch')])
+  pieces.set(shield, [part('Buckler')])
   skinLimbs(body, bone, pieces, fabric, outline)
   for (const [target, batch] of pieces) {
-    const geo = mergeGeometries(batch)
+    const geo = batch.length === 1 ? batch[0] : mergeGeometries(batch)
     const surface = target instanceof T.Mesh ? target : new T.Mesh()
     surface.geometry = geo
     surface.material = fabric

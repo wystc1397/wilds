@@ -75,12 +75,12 @@ function resize() {
 resize()
 addEventListener('resize', resize)
 buildWorld()
-const [knight, rogue] = await combatants.catch((err) => {
+const [knight, rogue, lan] = await combatants.catch((err) => {
   $('#loading').textContent = '模型加载失败，请刷新重试'
   throw err
 })
-const player = fighter(knight, knight.animations),
-  rival = fighter(rogue, knight.animations, true),
+const player = fighter(knight, knight.animations, lan.scene),
+  rival = fighter(rogue, knight.animations, null),
   blade = new Blade(),
   saveKey = 'windRealm-v050'
 const save = {
@@ -287,7 +287,7 @@ for (let i = 0; i < 68; i++) {
   if (ground(a, b) > 1 && slope(a, b) < 0.6) items.push([a, b, i % 4 ? 1 : 0])
 }
 const pickups = items.map(([a, b, c], i) => {
-  const o = loot(a, b, c)
+  const o = loot(a, b, c, lan.scene)
   o.g.visible = !save.opened.includes(i)
   return o
 })
@@ -1618,7 +1618,7 @@ function panel(mode: string) {
     footer.append(assistButton)
     content.append(
       document.createElement('br'),
-      '0.5.0　' + lastRate + ' FPS　' + screen.width + ' × ' + screen.height,
+      '0.5.1　' + lastRate + ' FPS　' + screen.width + ' × ' + screen.height,
     )
     button(muted ? '开启音效' : '关闭音效', () => {
       toggle()
@@ -1732,7 +1732,9 @@ function hud() {
                 ? '再跳一次展开风翼'
                 : dist(boss) < 6.7 && boss.alive
                   ? boss.hp <= 32
-                    ? '跳跃攀上巨兽'
+                    ? energy > 10
+                      ? '跳跃攀上巨兽'
+                      : '恢复体力后攀爬'
                     : '击碎外甲 · 解锁攀爬'
                   : t < 15 && dist(start) < 13
                     ? '向前跃下 · 再跳一次展开风翼'

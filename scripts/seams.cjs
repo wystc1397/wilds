@@ -17,8 +17,8 @@ const assert = require('node:assert/strict')
     const result = await page.evaluate(async () => {
       const T = await import('/node_modules/three/build/three.module.js')
       const { fighter, combatants } = await import('/fighter.ts')
-      const [g] = await combatants,
-        player = fighter(g, g.animations)
+      const [g, , lan] = await combatants,
+        player = fighter(g, g.animations, lan.scene)
       player.gear.bow.visible = player.gear.wings.visible = false
       player.sword.visible = player.shield.visible = false
       const scene = new T.Scene()

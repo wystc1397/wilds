@@ -8,7 +8,9 @@ import { clamp, sin } from './terrain'
 
 const loader = new GLTFLoader()
 export const combatants = Promise.all(
-  ['Knight', 'Rogue'].map((n) => loader.loadAsync('./rig/' + n + '.glb')),
+  ['Knight', 'Rogue', 'Lan051'].map((n) =>
+    loader.loadAsync('./rig/' + n + '.glb'),
+  ),
 )
 const prefix = '1H_Melee_Attack_'
 // Playback maps each blade's fastest travel to a readable contact window.
@@ -72,7 +74,12 @@ export function phase(index: number, p: number) {
       ? m.from + ((p - a) / (b - a)) * (m.to - m.from)
       : m.to + ((p - b) / (1 - b)) * (1 - m.to)
 }
-export function fighter(asset: GLTF, clips: T.AnimationClip[], foe = false) {
+export function fighter(
+  asset: GLTF,
+  clips: T.AnimationClip[],
+  parts: T.Object3D | null,
+) {
+  const foe = !parts
   const root = group(scene),
     body = asset.scene
   root.add(body)
@@ -105,7 +112,7 @@ export function fighter(asset: GLTF, clips: T.AnimationClip[], foe = false) {
   ])
     obj(n)?.removeFromParent()
   body.scale.set(0.88, 1.19, 0.95)
-  const flutter = foe ? null : dressLan(body, obj)
+  const flutter = foe ? null : dressLan(body, obj, parts)
   if (foe) {
     obj('head').scale.setScalar(0.63)
     sword.scale.y = 1.62

@@ -125,14 +125,23 @@ const assert = require('node:assert/strict')
     await seed(22, -19.4, { power: 4 })
     await snap('battle')
     await p.keyboard.down('j')
-    await wait(1760)
+    // Wait for the playable state, since WebKit frame timing varies.
+    await p
+      .locator('#hint')
+      .filter({ hasText: '跳跃攀上巨兽' })
+      .waitFor({ timeout: 4500 })
     console.log('boss', await p.locator('#enemy').innerText(), await msg())
     await p.tap('#jumpBtn')
     await wait(920)
     console.log('grip', await msg())
     assert.match(await msg(), /晶核/)
     await snap('crystal')
-    await wait(2150)
+    await p.waitForFunction(
+      () =>
+        JSON.parse(localStorage.getItem('windRealm-v050'))?.dead?.includes(0),
+      null,
+      { timeout: 5000 },
+    )
     await p.keyboard.up('j')
     console.log('after', await stats(), await msg(), errors)
     assert.ok((await stats()).dead.includes(0))

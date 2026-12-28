@@ -1,7 +1,7 @@
 import { longbow } from './archery'
 import * as T from 'three'
 import { group, part, scene, shapes, shadow } from './art'
-import { PI, ground } from './terrain'
+import { ground } from './terrain'
 const { rock, cone, cyl, gem } = shapes
 const navy = 0x18324a,
   gold = 0xf3ae40,
@@ -116,51 +116,20 @@ export function monster(kind: number) {
   return { root, body, limbs, sh }
 }
 
-const fruit = new T.SphereGeometry(0.49, 20, 14)
-const boxTop = new T.CylinderGeometry(
-  0.5,
-  0.5,
-  1,
-  18,
-  1,
-  false,
-  0,
-  Math.PI,
-).rotateZ(Math.PI / 2)
-const orb = new T.SphereGeometry(0.5, 10, 8)
-export function loot(x: number, z: number, type: number) {
+const lootPaint = new T.MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 0.52,
+})
+export function loot(x: number, z: number, type: number, parts: T.Object3D) {
   const g = group(scene, x, ground(x, z), z)
+  const model = parts.getObjectByName(type ? 'Windfruit' : 'Coffer') as T.Mesh
+  const item = new T.Mesh(model.geometry, lootPaint)
+  item.castShadow = true
+  g.add(item)
   if (!type) {
-    part(g, leather, 0, 0.34, 0, 1.4, 0.63, 0.81)
-    for (let j = 0; j < 3; j++)
-      part(g, 0x9f512e, 0, 0.17 + j * 0.18, 0, 1.39, 0.16, 0.83)
-    part(g, 0xb05222, 0, 0.65, 0, 1.41, 0.88, 0.85, boxTop)
-    for (const sign of [-1, 1]) {
-      const a = sign * 0.528
-      part(g, 0xb7863f, a, 0.35, 0, 0.12, 0.71, 0.89)
-      part(g, gold, a, 0.65, 0, 0.129, 0.91, 0.9, boxTop)
-      for (const h of [0.16, 0.51])
-        part(g, 0xfad685, a, h, 0.442, 0.06, 0.06, 0.06, orb)
-    }
-    part(g, gold, 0, 0.64, 0, 1.45, 0.045, 0.878)
-    part(g, 0x482d27, 0, 0.56, 0, 0.245, 0.29, 0.904)
-    part(g, gold, 0, 0.56, 0, 0.193, 0.248, 0.925)
-    part(g, navy, 0, 0.56, 0.47, 0.061, 0.102, 0.04, orb)
     g.scale.setScalar(0.82)
     g.rotation.y = -0.32
-  } else {
-    const apple = part(g, red, 0, 0.33, 0, 0.51, 0.53, 0.52, fruit)
-    apple.material = new T.MeshStandardMaterial({
-      color: 0xe32413,
-      roughness: 0.29,
-    })
-    part(g, leather, 0, 0.6, 0, 0.021, 0.16, 0.023, cyl).rotation.z = -0.3
-    part(g, 0x79a82a, 0.104, 0.618, 0, 0.235, 0.097, 0.156, orb).rotation.z =
-      0.38
   }
   const spark = part(g, -0xffef9b, 0, 1.42, 0, 0.099, 0.26, 0.11, gem)
-  g.traverse((o) => {
-    if (o instanceof T.Mesh && o !== spark) o.castShadow = true
-  })
   return { g, spark, x, z, type }
 }
