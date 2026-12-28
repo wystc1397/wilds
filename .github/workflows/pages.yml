@@ -48,7 +48,7 @@ jobs:
         working-directory: site
         run: |
           test -s ../dist/index.html
-          rsync -a --delete --exclude=.git --exclude=.nojekyll ../dist/ ./
+          rsync -a --delete --exclude=.git --exclude=.nojekyll --exclude=/preview/ ../dist/ ./
           touch .nojekyll
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
