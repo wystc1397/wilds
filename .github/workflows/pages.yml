@@ -25,7 +25,7 @@ jobs:
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
-          name: Wilds-v0.3
+          name: Wilds-v0.5.0
           path: dist/
           if-no-files-found: error
 
@@ -42,13 +42,20 @@ jobs:
           path: site
       - uses: actions/download-artifact@v4
         with:
-          name: Wilds-v0.3
+          name: Wilds-v0.5.0
           path: dist
       - name: Sync the published branch
         working-directory: site
         run: |
           test -s ../dist/index.html
-          rsync -a --delete --exclude=.git --exclude=.nojekyll --exclude=/preview/ ../dist/ ./
+          # Equal-length hashed URLs can change within the checkout timestamp.
+          rsync -ac --delete --exclude=/.git --exclude=/.nojekyll --exclude=/preview/ ../dist/ ./
+          mkdir -p preview/v0.4.2
+          rsync -ac --delete ../dist/preview/v0.4.2/ preview/v0.4.2/
+          cmp ../dist/index.html index.html
+          grep -oE 'assets/[A-Za-z0-9_.-]+' index.html | while read -r asset; do
+            test -s "$asset"
+          done
           touch .nojekyll
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

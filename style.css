@@ -67,9 +67,9 @@ button,
 #hearts svg {
   width: 1.46em;
   height: 1.4em;
-  stroke: #ffe7b8;
+  stroke: #fff9e8;
   stroke-width: 1.5;
-  fill: #ff5146;
+  fill: #68cfff;
 }
 #stamina,
 #enemy div {
@@ -431,4 +431,40 @@ footer button:last-child {
   #hint {
     font-size: 0.83em;
   }
+}
+#loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 80%, #296564, #0c2434);
+  font: 600 18px Georgia;
+  color: #ffe4ab;
+  z-index: 10;
+}
+#trial {
+  top: calc(var(--y) + 5.5em);
+  left: var(--x);
+  border-radius: 30px;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 0.94em;
+  padding: 0.46em 1.03em;
+  letter-spacing: 0.06em;
+  background: #162d38aa;
+}
+#trial svg {
+  width: 1.38em;
+  height: 1.38em;
+}
+#hits {
+  position: absolute;
+  left: 61%;
+  top: 38%;
+  color: #fff1af;
+  font:
+    bold italic 1.4em Georgia,
+    serif;
+  transform: rotate(-6deg);
 }

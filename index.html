@@ -8,7 +8,7 @@
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#183639" />
-    <title>风境 · WILDS</title>
+    <title>风境 0.4.2 预览 · WILDS</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
@@ -17,14 +17,9 @@
     <svg width="0" height="0" style="position: absolute">
       <defs>
         <symbol id="blade" viewBox="0 0 48 48">
-          <path d="M14 30 34 7 44 4 41 14 18 34zM4 41l9-10 4 4-10 9z" />
           <path
-            d="m8 25 15 15"
-            stroke="currentColor"
-            stroke-width="4"
-            stroke-linecap="round"
+            d="M4 40 18 25 17 16 21 19 22 22 34 10 36 4 43 4 45 10 31 23 37 22 34 26 26 28 10 45Z"
           />
-          <path stroke="#776846" stroke-width="1.5" d="M18 30 39 9" />
         </symbol>
         <symbol id="jump" viewBox="0 0 48 48">
           <circle cx="27" cy="8" r="5" />
@@ -81,6 +76,10 @@
       </defs>
     </svg>
     <main>
+      <button id="trial">
+        <svg><use href="#blade" /></svg><span>对练</span>
+      </button>
+      <div id="hits" hidden></div>
       <section id="status">
         <div id="hearts"></div>
         <div id="stamina"><i></i></div>
@@ -109,6 +108,7 @@
       </button>
       <div id="hint"></div>
     </main>
+    <div id="loading">风 境　·　W I L D S　 /　0.4.2</div>
     <dialog>
       <h2></h2>
       <div id="content"></div>
