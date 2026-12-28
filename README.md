@@ -10,7 +10,7 @@
 
 ## 部署
 
-推送到 main 后，GitHub Actions 会执行类型检查、构建、打包并发布到 GitHub Pages。站点已通过 gh-pages 分支首次发布。在成功的工作流运行页面可以下载 Wilds-v0.3 静态包。
+推送到 main 后，GitHub Actions 会执行类型检查、构建、打包并发布到 GitHub Pages。发布源为 gh-pages 分支根目录，由工作流同步静态文件并请求 Pages 构建。在成功的工作流运行页面可以下载 Wilds-v0.3 静态包。
 
 ## 在本地运行
 
