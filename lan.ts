@@ -1,3 +1,5 @@
+import { face } from './lanFace'
+import { tunic } from './tunic'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -124,18 +126,7 @@ export function dressLan(body: T.Object3D, bone: (key: string) => T.Object3D) {
     ink = 0x201c29,
     gold = 0xffb52c
   joint = bone('chest')
-  oval(sand, 0, 0.05, 0, 0.244, 0.189, 0.157)
-  band(sand, -0.03, 0.19, 0.184, 0.239, 0.69)
-  for (const s of [-1, 1]) {
-    line(
-      teal,
-      0.023,
-      [s * 0.1, 0.17, 0.124],
-      [s * 0.058, 0.07, 0.152],
-      [0, -0.085, 0.136],
-    )
-    oval(0xfff8e5, 0.135, 0.077 + s * 0.02, 0.137, 0.037, 0.011, 0.008, s * 0.6)
-  }
+  tunic(body, bone)
   // Layered folds and two wind-blown scarf tails.
   oval(gold, 0, 0.17, 0, 0.284, 0.076, 0.211, -0.1)
   oval(0xffc344, 0, 0.219, 0, 0.233, 0.064, 0.203, 0.14)
@@ -163,11 +154,17 @@ export function dressLan(body: T.Object3D, bone: (key: string) => T.Object3D) {
         q.z + 0.012 * Math.cos(a) - t ** 5 * 0.047 * Math.sin(a),
       )
     }
+    // Close the end of each scarf tail.
+    const index = Array.from(ribbon.index!.array)
+    const end = 18 * 9
+    for (let k = 1; k < 7; k++)
+      index.push(end, end + k + 1, end + k, end, end + k, end + k + 1)
+    ribbon.setIndex(index)
     ribbon.computeVertexNormals()
     add(ribbon, i ? gold : 0xffc54b)
   }
   joint = bone('spine')
-  band(sand, 0.224, 0.24, 0.188, 0.207, 0.75)
+
   band(dark, 0.156, 0.087, 0.214, 0.202, 0.79)
   band(leather, 0.105, 0.036, 0.227, 0.22, 0.78)
   box(gold, 0, 0.155, 0.166, 0.097, 0.068, 0.018)
@@ -176,48 +173,28 @@ export function dressLan(body: T.Object3D, bone: (key: string) => T.Object3D) {
   box(dark, -0.201, 0.096, 0.155, 0.148, 0.069, 0.024)
   oval(gold, -0.2, 0.075, 0.173, 0.014, 0.014, 0.009)
   joint = bone('hips')
-  band(teal, 0.1, 0.19, 0.239, 0.207, 0.69)
+  oval(teal, 0, 0.115, 0, 0.19, 0.132, 0.114)
   for (const s of ['l', 'r']) {
     const sign = s === 'l' ? 1 : -1
     joint = bone('upperarm' + s)
-    oval(sand, 0, 0.096, 0, 0.112, 0.182, 0.114)
+    oval(sand, 0, 0.096, 0, 0.107, 0.182, 0.107)
     band(teal, 0.164, 0.052, 0.116, 0.106)
     band(sand, 0.171, 0.009, 0.118, 0.118)
     joint = bone('lowerarm' + s)
     band(skin, 0.135, 0.29, 0.074, 0.05)
-    oval(sand, 0, 0.036, 0, 0.104, 0.088, 0.104)
+    oval(sand, 0, 0.036, 0, 0.098, 0.081, 0.098)
     band(ink, 0.243, 0.087, 0.068, 0.06)
     band(gold, 0.23, 0.012, 0.07, 0.07)
+    joint = bone('wrist' + s)
+    band(ink, 0.04, 0.126, 0.061, 0.06)
     joint = bone('hand' + s)
-    oval(ink, 0, 0.062, 0, 0.071, 0.105, 0.086)
+    oval(ink, 0, 0.062, 0, 0.071, 0.093, 0.078)
+    oval(ink, sign * 0.052, 0.082, -0.044, 0.042, 0.055, 0.046)
     oval(skin, 0, 0.117, -0.028, 0.065, 0.06, 0.071)
     joint = bone('upperleg' + s)
-    oval(teal, 0, 0.166, 0, 0.129, 0.192, 0.137)
-    band(sand, 0.04, 0.3, 0.155, 0.146, 1.18, -sign * 0.026)
-    band(teal, 0.148, 0.048, 0.16, 0.16, 1.18, -sign * 0.026)
-
-    for (const z of [-1, 1]) {
-      line(
-        teal,
-        0.015,
-        [-sign * 0.119, -0.071, z * 0.124],
-        [-sign * 0.1, 0.056, z * 0.158],
-        [-sign * 0.07, 0.153, z * 0.179],
-      )
-    }
-    // Woven zigzag trim around each split hem.
-    const points: Point[] = []
-    for (let k = 0; k <= 20; k++) {
-      const a = (k * Math.PI) / 10
-      points.push([
-        0.161 * Math.sin(a) - sign * 0.026,
-        0.148 + (k % 2 ? -0.016 : 0.016),
-        0.19 * Math.cos(a),
-      ])
-    }
-    line(sand, 0.005, ...points)
+    oval(teal, 0, 0.19, 0, 0.103, 0.174, 0.109)
     joint = bone('lowerleg' + s)
-    oval(teal, 0, 0.036, 0, 0.125, 0.116, 0.129)
+    oval(teal, 0, 0.046, 0, 0.115, 0.117, 0.117)
     band(leather, 0.183, 0.165, 0.098, 0.073)
     band(dark, 0.141, 0.04, 0.104, 0.105)
     box(gold, sign * 0.094, 0.14, 0, 0.025, 0.044, 0.062)
@@ -235,32 +212,72 @@ export function dressLan(body: T.Object3D, bone: (key: string) => T.Object3D) {
   }
   joint = bone('head')
   band(skin, 0.012, 0.153, 0.088, 0.083)
-  oval(skin, 0, 0.19, 0.035, 0.232, 0.211, 0.208)
-  oval(hair, 0, 0.238, -0.048, 0.257, 0.233, 0.234)
-  for (const s of [-1, 1]) {
-    oval(skin, s * 0.226, 0.133, 0.007, 0.043, 0.062, 0.037)
-    const eyeStart = pieces.get(joint)!.length
-    oval(ink, s * 0.088, 0.174, 0.225, 0.065, 0.049, 0.012, 0.12 * s)
-    oval(0xfff9ed, s * 0.088, 0.167, 0.229, 0.061, 0.045, 0.012, 0.12 * s)
-    oval(0x63361d, s * 0.081, 0.169, 0.24, 0.033, 0.044, 0.01)
-    oval(ink, s * 0.081, 0.18, 0.249, 0.024, 0.031, 0.007)
-    oval(0xffffff, s * 0.081 - 0.012, 0.195, 0.257, 0.009, 0.009, 0.005)
-    line(
-      hair,
-      0.01,
-      [s * 0.036, 0.23, 0.239],
-      [s * 0.095, 0.244, 0.218],
-      [s * 0.15, 0.23, 0.184],
-    )
-    // Conform the eyes and eyebrows to the curved cheeks.
-    for (const mesh of pieces.get(joint)!.slice(eyeStart)) {
-      const pos = mesh.attributes.position
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i),
-          y = pos.getY(i)
-        pos.setZ(i, pos.getZ(i) + 0.012 - 2.16 * x * x - 1.32 * (y - 0.19) ** 2)
+  const blink = face(joint)
+  function lock(color: number, r: number, ...points: Point[]) {
+    const curve = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)))
+    const geo = new T.TubeGeometry(curve, 18, r, 10)
+    const pos = geo.attributes.position
+    for (let j = 0; j < 19; j++) {
+      const t = j / 18,
+        p = curve.getPointAt(t),
+        scale = 0.03 + 0.97 * Math.pow(Math.sin(Math.PI * t), 0.68)
+      for (let i = j * 11; i < j * 11 + 11; i++) {
+        pos.setXYZ(
+          i,
+          p.x + (pos.getX(i) - p.x) * scale,
+          p.y + (pos.getY(i) - p.y) * scale,
+          p.z + (pos.getZ(i) - p.z) * scale,
+        )
       }
     }
+    geo.computeVertexNormals()
+    add(geo, color)
+  }
+  oval(hair, 0, 0.24, -0.048, 0.257, 0.239, 0.234)
+  for (const s of [-1, 1]) {
+    lock(
+      0x42291f,
+      0.056,
+      [0.018, 0.376, 0.141],
+      [s * 0.087, 0.353, 0.168],
+      [s * 0.173, 0.292, 0.134],
+      [s * 0.21, 0.187, 0.098],
+    )
+    oval(hair, s * 0.183, 0.279, 0.059, 0.069, 0.129, 0.09)
+    oval(skin, s * 0.226, 0.133, 0.007, 0.043, 0.062, 0.037)
+    oval(0xd58a61, s * 0.264, 0.135, 0.007, 0.008, 0.04, 0.022)
+    lock(
+      skin,
+      0.009,
+      [s * 0.269, 0.11, 0.012],
+      [s * 0.27, 0.146, 0.009],
+      [s * 0.268, 0.157, -0.009],
+    )
+    lock(
+      0x492c24,
+      0.048,
+      [0.032, 0.368, 0.169],
+      [s * 0.103, 0.397, 0.176],
+      [s * 0.204, 0.319, 0.136],
+      [s * 0.235, 0.16, 0.072],
+    )
+    lock(
+      0x6a4132,
+      0.017,
+      [0.032, 0.365, 0.199],
+      [s * 0.117, 0.372, 0.21],
+      [s * 0.201, 0.287, 0.158],
+      [s * 0.218, 0.197, 0.086],
+    )
+    lock(
+      0x37201c,
+      0.022,
+      [0.032, 0.376, 0.198],
+      [s * 0.139, 0.311, 0.2],
+      [s * 0.18, 0.163, 0.167],
+      [s * 0.192, 0.041, 0.148],
+      [s * 0.154, -0.033, 0.148],
+    )
     for (let i = 0; i < 4; i++) {
       const a = i * 0.44
       const x = 0.254 * Math.cos(a),
@@ -275,20 +292,37 @@ export function dressLan(body: T.Object3D, bone: (key: string) => T.Object3D) {
         [0, 0.096, -0.26],
       )
     }
-    line(
+    lock(
       0x845642,
       0.009,
       [s * 0.056, 0.448, 0.118],
       [s * 0.155, 0.412, 0.145],
       [s * 0.212, 0.337, 0.122],
     )
-    line(
+    lock(
       0x321e19,
       0.013,
       [s * 0.093, 0.44, 0.109],
       [s * 0.204, 0.363, 0.136],
       [s * 0.251, 0.214, 0.09],
       [s * 0.234, 0.104, 0.073],
+    )
+    lock(
+      0x89583d,
+      0.009,
+      [0.038, 0.421, 0.16],
+      [s * 0.106, 0.429, 0.19],
+      [s * 0.188, 0.385, 0.177],
+      [s * 0.233, 0.302, 0.144],
+    )
+    lock(
+      0x2d1d1b,
+      0.013,
+      [0.022, 0.441, 0.05],
+      [s * 0.172, 0.421, 0.016],
+      [s * 0.259, 0.319, -0.025],
+      [s * 0.221, 0.172, -0.162],
+      [s * 0.048, 0.087, -0.277],
     )
     line(
       hair,
@@ -298,23 +332,7 @@ export function dressLan(body: T.Object3D, bone: (key: string) => T.Object3D) {
       [s * 0.223, 0.29, 0.119],
       [s * 0.233, 0.204, 0.07],
     )
-    line(
-      0x362020,
-      0.012,
-      [s * 0.104, 0.38, 0.166],
-      [s * 0.181, 0.252, 0.173],
-      [s * 0.19, 0.118, 0.153],
-      [s * 0.207, -0.007, 0.127],
-    )
   }
-  line(
-    0x763d30,
-    0.005,
-    [-0.05, 0.074, 0.202],
-    [0, 0.065, 0.204],
-    [0.05, 0.074, 0.202],
-  )
-  oval(0xe7a06c, 0, 0.111, 0.231, 0.011, 0.014, 0.013)
   const tail = new T.Group()
   tail.position.set(0, 0.105, -0.238)
   joint.add(tail)
@@ -322,13 +340,13 @@ export function dressLan(body: T.Object3D, bone: (key: string) => T.Object3D) {
   line(teal, 0.075, [0, 0.017, 0], [0, -0.018, -0.052], [0, -0.038, -0.066])
   for (let i = -2; i <= 2; i++) {
     const x = i * 0.036
-    line(
+    lock(
       [dark, hair, 0x603c30, hair, dark][i + 2],
-      0.047,
-      [0, -0.049, -0.066],
+      0.056,
+      [0, -0.024, -0.066],
       [x, -0.198, -0.119],
       [x, -0.4, -0.134],
-      [x * 0.5, -0.583 + Math.abs(i) * 0.035, -0.113],
+      [x * 0.5, -0.664 + Math.abs(i) * 0.042, -0.113],
     )
   }
   for (const s of [-1, 1]) {
@@ -395,6 +413,7 @@ export function dressLan(body: T.Object3D, bone: (key: string) => T.Object3D) {
       surface.add(new T.Mesh(geo, outline))
   }
   return (t: number, motion: number) => {
+    blink(t)
     tail.rotation.x = 0.13 + motion * 0.45 + 0.086 * Math.sin(5 * t)
     tail.rotation.z =
       0.12 + 0.16 * Math.sin(t * 3.2) + motion * 0.22 * Math.sin(8 * t)

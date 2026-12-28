@@ -6,7 +6,9 @@
 
 ## 岚 · 流沙旅人
 
-主角采用 [04F 造型设定](docs/Lan-04F.png)。lan.ts 按关节合并几何体，保留原骨架和动作，使用分层着色与描边。低马尾和金黄围巾随移动与攻击摆动。右侧拖动镜头可以查看正面。
+主角采用 [04F 造型设定](docs/Lan-04F.png)。lan.ts 保留原骨架与动作。tunic.ts 通过连续蒙皮连接胸腰、髋部和衣摆，lanFace.ts 在脸部曲面上绘制五官和眨眼表情。低马尾和金黄围巾随移动与攻击摆动。右侧拖动镜头可以查看正面。
+
+![模型近景](screenshots/v042/face.png)
 
 ![主角正面](screenshots/v042/front.jpg)
 
@@ -33,7 +35,7 @@ Three.js / WebGL 2。角色使用骨骼动画与动作混合，棍身在有效�
 
 使用 Node.js 22.12+。执行 npm ci、npm run check、npm run build、npm run play。使用终端显示的 Network 地址从同一局域网访问，默认端口 4174。开发热更新可用 npm run dev。
 
-首次测试先执行 npx playwright install webkit。预览服务器运行时，在另一终端执行 npm run trial 检查挥棍前摇、三连击、蓄力、画质和存档隔离。执行 npm test 检查探索、受伤、拾取、巨兽和存档。测试使用独立浏览器上下文。
+首次测试先执行 npx playwright install webkit。预览服务器运行时，在另一终端执行 npm run trial 检查挥棍前摇、三连击、蓄力、画质和存档隔离。执行 npm test 检查探索、受伤、拾取、巨兽和存档。测试使用独立浏览器上下文。运行 node scripts/seams.cjs 可独立检查 320 帧姿态下躯干、颈部和手腕中心线有无漏空。该检测不覆盖外轮廓和衣物穿插。
 
 ## 分支与发布
 
