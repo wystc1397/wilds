@@ -67,9 +67,9 @@ button,
 #hearts svg {
   width: 1.46em;
   height: 1.4em;
-  stroke: #ffe7b8;
+  stroke: #fff9e8;
   stroke-width: 1.5;
-  fill: #ff5146;
+  fill: #68cfff;
 }
 #stamina,
 #enemy div {

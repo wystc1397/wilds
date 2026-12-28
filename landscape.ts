@@ -69,12 +69,12 @@ export function skyDome() {
  void main(){
  vec3 d=normalize(v);float r=distance(d,normalize(vec3(-.66,.241,-1.)));
  float air=smoothstep(-.08,.43,d.y);
- vec3 c=mix(vec3(1.,.978,.84),vec3(.12,.52,.86),pow(air,.42));
+ vec3 c=mix(vec3(1.,.978,.84),vec3(.035,.49,.93),pow(air,.42));
  vec2 p=d.xz/(max(.0,d.y)+.075)*1.8+vec2(t*.018,.1);
  float n=fbm(p*.72)+.053*grain(p*18.);
- float a=smoothstep(.51,.68,n);
+ float a=smoothstep(.53,.58,n);
  float lum=smoothstep(.35,.66,fbm(p+vec2(.12,.35)));
- c=mix(c,mix(vec3(.99,.99,1.),vec3(.68,.78,.91),lum*.85),a*smoothstep(-.05,.13,d.y));
+ c=mix(c,mix(vec3(.99,.99,1.),vec3(.68,.78,.91),smoothstep(.48,.58,lum)*.68),a*smoothstep(-.05,.13,d.y));
  c+=vec3(.56,.35,.12)*exp(-4.9*r)+.64*(1.-smoothstep(.039,.045,r))+.34*exp(-18.*r);
  gl_FragColor=vec4(c,1.);}`,
     }),
@@ -96,10 +96,9 @@ export function terrainShader(mat: T.MeshLambertMaterial) {
     s.fragmentShader =
       atmosphere +
       'varying vec3 P;varying vec3 N;uniform sampler2D grassTex,rockTex,soilTex;\n' +
-      s.fragmentShader
-        .replace(
-          '#include <color_fragment>',
-          `
+      s.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
  vec3 weights=pow(abs(normalize(N)),vec3(4.));weights/=max(.001,dot(weights,vec3(1.)));
  float dist=distance(cameraPosition,P);
  float n=grain(P.xz*.35), detail=grain(P.xz*1.14);
@@ -107,32 +106,20 @@ export function terrainShader(mat: T.MeshLambertMaterial) {
  vec3 grassSample=texture2D(grassTex,P.xz*.195).rgb;
  vec3 rockSample=weights.x*texture2D(rockTex,P.zy*.086).rgb+weights.y*texture2D(rockTex,P.xz*.086).rgb+weights.z*texture2D(rockTex,P.xy*.086).rgb;
  float biome=grain(P.xz*.043);
- vec3 meadow=mix(vec3(.094,.31,.059),vec3(.53,.674,.109),smoothstep(.08,.89,biome+.25*n-.09));
- meadow*=.61+.91*grassSample.g+.18*detail;
+ vec3 meadow=mix(vec3(.038,.34,.116),vec3(.56,.77,.091),smoothstep(.08,.89,biome+.25*n-.09));
+ meadow*=.80+.32*grassSample.g+.09*detail;
  vec3 earth=texture2D(soilTex,P.xz*.23).rgb;
  meadow=mix(meadow,vec3(.74,.45,.198)*(.5+earth.r*1.32),road);
  meadow=mix(vec3(.85,.67,.39)*(.69+earth.r),meadow,smoothstep(.35,1.85,P.y+.35*n));
  float steep=1.-smoothstep(.63,.87,N.y+.16*(n-.5)+.09*(rockSample.g-.5));
- vec3 stone=pow(rockSample,vec3(1.78))*mix(vec3(.77,.73,.69),vec3(.34,.47,.63),smoothstep(18.,82.,P.y));
+ vec3 stone=mix(vec3(.23,.285,.36),vec3(.51,.56,.61),smoothstep(.40,.46,rockSample.g*.32+biome*.35+N.y*.42));
+ stone*=.89+.19*rockSample;
  vec3 base=mix(meadow,stone,steep);
  base=mix(base,vec3(.81,.93,.99),smoothstep(66.,78.,P.y+8.*biome-14.*steep+rockSample.r*8.));
  base*=.78+.26*smoothstep(.32,.66,grain(P.xz*.029+vec2(.028*t,0.)));
  diffuseColor.rgb=base;
  `,
-        )
-        .replace(
-          '#include <normal_fragment_maps>',
-          `
- #include <normal_fragment_maps>
- // Recover small-scale relief from the projected cliff and path textures.
- float micro=(steep*rockSample.r+.29*grassSample.g+road*.4*earth.r);
- vec3 tx=dFdx(-vViewPosition),ty=dFdy(-vViewPosition);
- vec3 bx=cross(ty,normal),by=cross(normal,tx);
- float det=dot(tx,bx);
- vec3 bump=bx*dFdx(micro)+by*dFdy(micro);
- normal=normalize(normal-sign(det)*bump*.048/max(abs(det),.00001)*(1.-smoothstep(18.,95.,dist)));
- `,
-        )
+      )
   }
 }
 export function lake() {
@@ -158,11 +145,11 @@ export function lake() {
  float l=float(i*i)*3.5;
  if(groundAt(uv+ray.xz*l)>ray.y*l){reflection=mix(vec3(.08,.34,.36),vec3(.49,.64,.76),l/175.);break;}
  }
- vec3 col=mix(vec3(.3,.928,.773),vec3(.018,.54,.658),smoothstep(.0,14.,depth));
+ vec3 col=mix(vec3(.3,.928,.773),vec3(.01,.64,.79),smoothstep(.0,14.,depth));
  col=mix(col,reflection,.13+.78*pow(1.-max(0.,dot(normal,eye)),2.35));
  float ripple=distance(hero.xz,uv);
  float foam=(1.-smoothstep(.0,.48,abs(depth-.12-.26*sin(t*1.37+uv.y+n))))*.95;
- foam+=smoothstep(.954,.992,.6*n+.4*w);
+ foam+=smoothstep(.835,.9,.6*n+.4*w)*.6;
  if(hero.y<0.)foam+=smoothstep(.7,1.,sin(14.*ripple-t*7.))*(1.-smoothstep(.3,2.,ripple));
  col+=foam*vec3(.68,.86,.9)+vec3(1.,.9,.61)*pow(max(0.,dot(ray,normalize(vec3(-.66,.241,-1.)))),420.);
  gl_FragColor=vec4(haze(col,d),1.);}`,

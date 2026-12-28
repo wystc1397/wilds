@@ -107,7 +107,7 @@ let x = save.x,
   heading = 0,
   pitch = 0.135,
   face = 0,
-  zoom = 5.64
+  zoom = 4.86
 let energy = 100,
   air = false,
   glide = false,
@@ -356,7 +356,7 @@ function practice() {
     death: 0,
   })
   trainer.warning.visible = false
-  message('轻点连斩 · 按住蓄力旋斩', 1.25)
+  message('轻点连击 · 按住蓄力旋击', 1.25)
 }
 $('#trial').onclick = practice
 addEventListener('pointerdown', unlock, { once: true })
@@ -501,7 +501,7 @@ function hit(e: typeof boss, n: number, point?: T.Vector3) {
   if (e === trainer) {
     e.death = t
     rival.root.visible = true
-    message('试剑获胜 · 片刻后重整', 2)
+    message('对练获胜 · 片刻后重整', 2)
     return
   }
   save.dead.push(e.id)
@@ -687,7 +687,7 @@ function action(id: string, on: boolean) {
   if (id === 'switch') {
     cancel()
     bow = !bow
-    message(bow ? '长弓 · 自动辅助瞄准' : '单手剑', 1)
+    message(bow ? '长弓 · 自动辅助瞄准' : '树枝棍', 1)
   }
   if (id === 'take') collect()
 }
@@ -1299,7 +1299,7 @@ function panel(mode: string) {
   )[mode]
   if (mode === 'bag') {
     content.innerHTML =
-      '单手剑 · 木盾 · 长弓<br>攻击力 ' +
+      '岚 · 流沙旅人<br>树枝棍 · 木盾 · 长弓<br>攻击力 ' +
       save.power +
       '　 风果 ' +
       save.food +
@@ -1327,7 +1327,7 @@ function panel(mode: string) {
     })
   } else {
     content.innerHTML =
-      '试剑可反复练习。轻点三连斩，按住追加旋斩。<br>迎坡攀岩，空中再跳展翼，破甲后近身跳上巨兽。<br>WASD 移动，空格跳跃，J 攻击，K 格挡，Shift 闪避。<br>Q 换武器，E 拾取，B 背包，M 地图。'
+      '对练可反复练习。轻点三连击，按住追加旋击。<br>迎坡攀岩，空中再跳展翼，破甲后近身跳上巨兽。<br>WASD 移动，空格跳跃，J 攻击，K 格挡，Shift 闪避。<br>Q 换武器，E 拾取，B 背包，M 地图。'
     const qualityButton = document.createElement('button')
     const label = () =>
       (qualityButton.textContent = '画质 · ' + profiles[quality])
@@ -1418,7 +1418,7 @@ function hud() {
   if (target) {
     $('#enemy span').textContent =
       (target === trainer
-        ? '暮刃 · 试剑'
+        ? '暮刃 · 对练'
         : ['青团兽', '赤牙兽', '暮翼兽', ePhase()][target.k]) +
       (target.wind > 0 ? ' · 危险' : '')
     $('#enemy i').style.width = (target.hp / target.total) * 100 + '%'
@@ -1443,7 +1443,7 @@ function hud() {
     ? '讨伐岩脊巨兽　' + Math.round(dist(boss)) + ' m'
     : '巨兽已击败 · 自由探索'
   $('#hits').hidden = t - lastHit > 0.96
-  $('#trial span').textContent = dist(trainer) < 10 ? '重试' : '试剑'
+  $('#trial span').textContent = dist(trainer) < 10 ? '重试' : '对练'
   if (t > notice) $('#notice').textContent = ''
   $('#hint').textContent =
     nearby >= 0

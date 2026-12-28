@@ -1,3 +1,4 @@
+import { dressLan } from './lan'
 import * as T from 'three'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { scene, group, shadow } from './art'
@@ -102,139 +103,25 @@ export function fighter(asset: GLTF, clips: T.AnimationClip[], foe = false) {
     'Throwable',
   ])
     obj(n)?.removeFromParent()
-  const head = obj('head')
-  head.scale.setScalar(foe ? 0.63 : 0.56)
   body.scale.set(0.88, 1.19, 0.95)
-  sword.scale.y = foe ? 1.62 : 1.17
-  body.traverse((o) => {
-    if (o instanceof T.Mesh) {
-      o.castShadow = true
-      o.frustumCulled = false
-      const mat = (o.material = o.material.clone())
-      mat.roughness = 0.46
-      mat.metalness = 0.06
-      mat.onBeforeCompile = (s: T.WebGLProgramParametersWithUniforms) => {
-        s.fragmentShader = s.fragmentShader.replace(
-          '#include <opaque_fragment>',
-          `
- float rim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
- outgoingLight+=vec3(.55,.71,.86)*rim*.46;
- outgoingLight+=vec3(.045,.067,.1)*smoothstep(-.45,.6,normal.y);
- #include <opaque_fragment>`,
-        )
+  const flutter = foe ? null : dressLan(body, obj)
+  if (foe) {
+    obj('head').scale.setScalar(0.63)
+    sword.scale.y = 1.62
+    body.traverse((o) => {
+      if (o instanceof T.Mesh) {
+        o.castShadow = true
+        o.frustumCulled = false
+        const mat = (o.material = o.material.clone())
+        mat.roughness = 0.46
+        mat.metalness = 0.06
+        mat.color.set(0xe79d94)
+        if (o === sword) mat.emissive.set(0x8b2815)
       }
-      if (foe) mat.color.set(0xe79d94)
-      if (o === sword) {
-        mat.metalness = 0.08
-        mat.emissive.set(foe ? 0x8b2815 : 0x8499a4)
-      }
-      if (o.name === 'Knight_Helmet') {
-        mat.color.set(0xc9e4ff)
-        mat.onBeforeCompile = (s: T.WebGLProgramParametersWithUniforms) => {
-          s.fragmentShader = s.fragmentShader.replace(
-            '#include <opaque_fragment>',
-            `
- vec3 r=reflect(-normalize(vViewPosition),normal);
- outgoingLight+=mix(vec3(.035,.04,.08),vec3(.27,.43,.57),smoothstep(-.1,.5,r.y));
- outgoingLight+=vec3(.67,.54,.3)*pow(max(0.,dot(r,normalize(vec3(-.6,.5,.38)))),13.);
- #include <opaque_fragment>`,
-          )
-        }
-      }
-      if (o.name === 'Knight_Cape') {
-        mat.map = null
-        mat.color.set(0xd62014)
-        mat.side = T.DoubleSide
-        mat.onBeforeCompile = (s: T.WebGLProgramParametersWithUniforms) => {
-          s.vertexShader =
-            'uniform float clock; varying vec3 cloth;\n' +
-            s.vertexShader.replace(
-              '#include <begin_vertex>',
-              `#include <begin_vertex>
- cloth=position;
- transformed.z-=.17+.19*length(position); transformed.z+=.067*length(position)*sin(6.*position.y+clock*4.+4.*position.x);`,
-            )
-          s.uniforms.clock = clock
-          s.fragmentShader =
-            'varying vec3 cloth;\n' +
-            s.fragmentShader.replace(
-              '#include <color_fragment>',
-              `#include <color_fragment>
- float d=length(cloth);
- float mark=abs(abs(cloth.x)+abs(d-.43)-.154);
- if(mark<.022||abs(d-1.)<.024||abs(d-.94)<.009) diffuseColor.rgb=vec3(1.,.62,.15);`,
-            )
-        }
-      }
-    }
-  })
-  if (!foe) {
-    const helm = obj('Knight_Helmet')
-    const brass = new T.MeshStandardMaterial({
-      color: 0xf0ad39,
-      roughness: 0.31,
-      metalness: 0.19,
     })
-    const band = new T.Mesh(new T.TorusGeometry(0.545, 0.029, 6, 32), brass)
-    band.rotation.x = Math.PI / 2
-    band.position.y = 0.43
-    band.scale.y = 1.06
-    helm.add(band)
-    const crest = new T.Mesh(
-      new T.TubeGeometry(
-        new T.CatmullRomCurve3([
-          new T.Vector3(0, 0.88, 0.2),
-          new T.Vector3(0, 1.16, -0.2),
-          new T.Vector3(0, 1.04, -0.65),
-          new T.Vector3(0, 0.61, -0.94),
-        ]),
-        18,
-        0.127,
-        8,
-        false,
-      ),
-      new T.MeshStandardMaterial({ color: 0xdc2719 }),
-    )
-    crest.scale.x = 0.84
-    helm.add(crest)
-    const profile = new T.Shape()
-    profile.moveTo(-0.084, 0.18)
-    profile.lineTo(-0.058, 1.17)
-    profile.lineTo(0, 1.41)
-    profile.lineTo(0.058, 1.17)
-    profile.lineTo(0.084, 0.18)
-    profile.closePath()
-    sword.geometry = new T.ExtrudeGeometry(profile, {
-      depth: 0.02,
-      bevelSize: 0.012,
-      bevelThickness: 0.012,
-      bevelSegments: 2,
-    }).translate(0, 0, -0.01)
-    sword.material = new T.MeshStandardMaterial({
-      color: 0xebf8ff,
-      emissive: 0x82acca,
-      roughness: 0.21,
-    })
-    const fuller = new T.Mesh(
-      new T.BoxGeometry(0.032, 0.86, 0.048),
-      new T.MeshStandardMaterial({ color: 0x22808b, emissive: 0x094a61 }),
-    )
-    fuller.position.y = 0.65
-    sword.add(fuller)
-    const guard = new T.Mesh(new T.BoxGeometry(0.52, 0.062, 0.085), brass)
-    guard.position.y = 0.186
-    sword.add(guard)
-    const hilt = new T.Mesh(
-      new T.CylinderGeometry(0.043, 0.046, 0.49, 10),
-      new T.MeshStandardMaterial({ color: 0x522c23 }),
-    )
-    hilt.position.y = -0.052
-    sword.add(hilt)
-    const gem = new T.Mesh(new T.OctahedronGeometry(0.104), brass)
-    gem.position.y = -0.298
-    sword.add(gem)
-  }
-  const clock = { value: 0 }
+  } else sword.scale.y = 1.17
+  let time = 0,
+    motion = 0
   const sh = shadow(scene, 0.56)
   const gear = foe ? null : flightGear(root, obj('handslotl'))
   let active: T.AnimationAction | undefined
@@ -254,7 +141,13 @@ export function fighter(asset: GLTF, clips: T.AnimationClip[], foe = false) {
       a.time = clamp(progress, 0, 0.9999) * a.getClip().duration
     a.timeScale = speed
     mixer.update(dt)
-    clock.value += dt
+    if (flutter) {
+      time += dt
+      motion +=
+        ((name === 'Idle' || name === 'Blocking' ? 0 : 1) - motion) *
+        (1 - Math.exp(-dt * 8))
+      flutter(time, motion)
+    }
   }
   return { root, body, gear, sh, sword, shield, pose, obj }
 }
