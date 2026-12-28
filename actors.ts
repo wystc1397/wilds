@@ -1,3 +1,4 @@
+import { longbow } from './archery'
 import * as T from 'three'
 import { group, part, scene, shapes, shadow } from './art'
 import { PI, ground } from './terrain'
@@ -7,13 +8,8 @@ const navy = 0x18324a,
   red = 0xe93619,
   leather = 0x5e3426,
   linen = 0xffedc2
-export function flightGear(body: T.Object3D, hand: T.Object3D) {
-  const bow = group(hand)
-  for (const s of [-1, 1]) {
-    part(bow, gold, 0, s * 0.418, -0.11, 0.055, 0.91, 0.072).rotation.x =
-      -s * 0.42
-    part(bow, linen, 0, s * 0.42, -0.31, 0.012, 0.84, 0.012)
-  }
+export function flightGear(body: T.Group) {
+  const archery = longbow(body)
   const wings = group(body, 0, 2.27, 0)
   for (const s of [-1, 1]) {
     const wing = group(wings)
@@ -36,7 +32,7 @@ export function flightGear(body: T.Object3D, hand: T.Object3D) {
       -0.153
     part(wing, gold, 0.436, -0.396, 0, 0.062, 0.88, 0.062).rotation.z = -0.545
   }
-  return { bow, wings }
+  return { ...archery, wings }
 }
 export function monster(kind: number) {
   const root = group(scene),

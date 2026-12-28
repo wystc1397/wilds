@@ -30,15 +30,15 @@ const assert = require('node:assert/strict')
       await wait(250)
     }
     const stats = () =>
-      p.evaluate(() => JSON.parse(localStorage.getItem('windRealm-v042')))
+      p.evaluate(() => JSON.parse(localStorage.getItem('windRealm-v050')))
     await p.addInitScript(() => {
       const data = sessionStorage.getItem('next')
       if (data) {
-        localStorage.setItem('windRealm-v042', data)
+        localStorage.setItem('windRealm-v050', data)
         sessionStorage.removeItem('next')
       }
     })
-    await p.goto(process.env.WILD_URL || 'http://127.0.0.1:4174/')
+    await p.goto(process.env.WILD_URL || 'http://127.0.0.1:4195/')
     await p.waitForSelector('#quest span:not(:empty)')
     await wait(900)
     await snap('windrise')

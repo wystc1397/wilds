@@ -1,3 +1,4 @@
+import { arrow, launch, gravity, drag, lineClear } from './archery'
 import * as T from 'three'
 import {
   ground,
@@ -81,7 +82,7 @@ const [knight, rogue] = await combatants.catch((err) => {
 const player = fighter(knight, knight.animations),
   rival = fighter(rogue, knight.animations, true),
   blade = new Blade(),
-  saveKey = 'windRealm-v042'
+  saveKey = 'windRealm-v050'
 const save = {
   x: start.x,
   z: start.z,
@@ -91,9 +92,23 @@ const save = {
   dead: [] as number[],
   power: 1,
 }
-try {
-  Object.assign(save, JSON.parse(localStorage.getItem(saveKey) || '{}'))
-} catch {}
+for (const key of [saveKey, 'windRealm-v042', 'windRealm-v03']) {
+  try {
+    const data = JSON.parse(localStorage.getItem(key) || 'null')
+    if (!data || !Number.isFinite(data.x) || !Number.isFinite(data.z)) continue
+    if (
+      ['opened', 'dead'].some(
+        (k) => data[k] !== undefined && !Array.isArray(data[k]),
+      )
+    )
+      continue
+    Object.assign(save, data)
+    if (key !== saveKey) localStorage.setItem(saveKey, JSON.stringify(save))
+    break
+  } catch {
+    continue
+  }
+}
 if (save.hp <= 0) {
   save.x = start.x
   save.z = start.z
@@ -127,6 +142,26 @@ let block = false,
   inv = 0,
   notice = 0,
   nextShot = 0
+let combatUntil = 0,
+  pace = 0,
+  sprinting = false,
+  aimBlend = 0,
+  assist = 2
+let bowReady = 0,
+  sprintSpent = false
+let pending = -1,
+  drawStart = 0,
+  released = -2
+try {
+  const mode = localStorage.getItem('wilds.aim')
+  if (mode !== null && /^[012]$/.test(mode)) assist = Number(mode)
+} catch {}
+const sight = $('#aim')
+const assistNames = ['关闭', '轻度', '标准']
+const aimPoint = new T.Vector3(),
+  aimDirection = new T.Vector3(),
+  eye = new T.Vector3(),
+  center = new T.Vector3()
 let mx = 0,
   mz = 0,
   stick = -1,
@@ -326,12 +361,14 @@ let move = 0,
   lastHit = -2
 const touched = new Set<number>()
 function cancel() {
+  pending = -1
   slash = held = chainUntil = 0
   queued = attack = false
 }
 function practice() {
   unlock()
   cancel()
+  combatUntil = t + 3
   combo = freeze = landing = parry = 0
   lastHit = -2
   x = 0
@@ -371,6 +408,7 @@ function respawn() {
   save.hp = 5
   energy = 100
   grip = swim = air = climb = glide = false
+  bow = false
   inv = 2
   boss.hp = boss.total
   store()
@@ -405,30 +443,73 @@ const projectiles: {
   v: T.Vector3
   life: number
   hostile: boolean
+  damage: number
+  stuck?: boolean
 }[] = []
-function fire(pos: T.Vector3, to: T.Vector3, hostile: boolean) {
-  const m = part(
-    scene,
-    hostile ? 0x8b4838 : -0xffdd77,
-    0,
-    0,
-    0,
-    hostile ? 0.98 : 0.083,
-    hostile ? 0.98 : 0.083,
-    1.33,
-    hostile ? shapes.rock : shapes.box,
-  )
+function fire(pos: T.Vector3, to: T.Vector3, hostile: boolean, power = 0) {
+  const m = hostile
+    ? part(scene, 0x8b4838, 0, 0, 0, 0.98, 0.98, 1.33, shapes.rock)
+    : arrow(true)
+  if (!hostile) scene.add(m)
   m.position.copy(pos)
   m.lookAt(to)
   projectiles.push({
     m,
-    v: to
-      .sub(pos)
-      .normalize()
-      .multiplyScalar(hostile ? 16 : 57),
-    life: 2,
+    v: hostile
+      ? to.clone().sub(pos).normalize().multiplyScalar(16)
+      : launch(pos, to, 53 + power * 32),
+    life: hostile ? 2 : 1.25 + power * 0.6,
     hostile,
+    damage: save.power * (power >= 0.98 ? 2 : 1),
   })
+}
+function targetPoint() {
+  camera.updateMatrixWorld()
+  camera.getWorldDirection(aimDirection)
+  eye.copy(camera.position)
+  aimPoint.copy(eye).addScaledVector(aimDirection, 85)
+  let best = Infinity
+  for (const e of enemies) {
+    if (!e.alive || !e.root.visible) continue
+    center.copy(e.root.position)
+    center.y += e === boss ? 5.7 : e === trainer ? 1.15 : 0.9
+    const along =
+      (center.x - eye.x) * aimDirection.x +
+      (center.y - eye.y) * aimDirection.y +
+      (center.z - eye.z) * aimDirection.z
+    if (along < 0.2 || along > 90) continue
+    const offset = Math.sqrt(
+      max(0, eye.distanceToSquared(center) - along * along),
+    )
+    const radius = e === boss ? 3.7 : 0.87
+    const score = max(0, offset - radius) / along
+    if (
+      score > [0, 0.055, 0.16][assist] ||
+      score + along * 0.0001 >= best ||
+      !lineClear(eye, center)
+    )
+      continue
+    best = score + along * 0.0001
+    if (assist) {
+      aimPoint.copy(center)
+      const above = eye.y + along * aimDirection.y - center.y
+      if (
+        above > (e === boss ? 1.5 : 0.38) &&
+        above < (e === boss ? 3.7 : 1.05)
+      )
+        aimPoint.y += e === boss ? 2.45 : 0.61
+    }
+  }
+  sight.classList.toggle('locked', best !== Infinity)
+  if (pending >= 0 && (!assist || best === Infinity)) {
+    for (let d = 1; d <= 85; d += 0.5) {
+      center.copy(eye).addScaledVector(aimDirection, d)
+      if (center.y <= ground(center.x, center.z)) {
+        aimPoint.copy(center)
+        break
+      }
+    }
+  }
 }
 const sparks = Array.from({ length: 12 }, (_, i) =>
   part(
@@ -463,7 +544,7 @@ const flare = new T.Sprite(
 scene.add(flare)
 let impact = -1
 const origin = new T.Vector3()
-function hit(e: typeof boss, n: number, point?: T.Vector3) {
+function hit(e: typeof boss, n: number, point?: T.Vector3, ranged = false) {
   impact = t
   origin.copy(e.root.position)
   origin.y += e === boss ? clamp(y - origin.y + 1.6, 2, 8) : 0.9
@@ -472,14 +553,14 @@ function hit(e: typeof boss, n: number, point?: T.Vector3) {
     origin.z += cos(direction(e)) * 2.65
   }
   if (point) origin.copy(point)
-  const heavy = point && move >= 2
+  const heavy = point && !ranged && move >= 2
   sound(e === boss ? 'rock' : 'strike', !!heavy)
   freeze = heavy ? 0.09 : 0.046
   kick = heavy ? 0.094 : 0.043
   if (point) {
     combo = t - lastHit < 1.46 ? combo + 1 : 1
     lastHit = t
-    $('#hits').textContent = combo + ' 连击　−' + n
+    $('#hits').textContent = (ranged ? '命中' : combo + ' 连击') + '　−' + n
     $('#hits').hidden = false
   }
   const before = e.hp
@@ -514,6 +595,7 @@ function hit(e: typeof boss, n: number, point?: T.Vector3) {
   } else message('魔物已清除 · 风果 +1', 1.4)
 }
 function strike() {
+  if (bow) return
   if (
     roll > 0 ||
     reaction > 0 ||
@@ -527,26 +609,7 @@ function strike() {
   const candidates = enemies
     .filter((e) => e.alive && dist(e) < 86)
     .sort((a, b) => dist(a) - dist(b))
-  if (bow) {
-    nextShot = t + 0.67
-    sound('arrow')
-    const aim = camera.getWorldDirection(new T.Vector3()),
-      pos = new T.Vector3(x, y + 1.42, z)
-    let target = pos.clone().addScaledVector(aim, 80),
-      best = 0.83
-    for (const e of candidates) {
-      const point = e.root.position.clone()
-      point.y += e.k === 3 ? 5.7 : 0.83
-      const score = point.clone().sub(pos).normalize().dot(aim)
-      if (score > best) {
-        target = point
-        best = score
-      }
-    }
-    face = heading
-    fire(pos, target, false)
-    return
-  }
+  combatUntil = t + 3
   const target = candidates.find(
     (e) => dist(e) < (e === boss ? 7 : 3.8) && cos(direction(e) - face) > 0.36,
   )
@@ -666,6 +729,32 @@ function dodge() {
 }
 function action(id: string, on: boolean) {
   if (dialog.open) return
+  if (id === 'sprint') sprinting = on
+  if (id === 'attack' && bow) {
+    if (on) {
+      if (
+        t < nextShot ||
+        roll > 0 ||
+        reaction > 0 ||
+        block ||
+        air ||
+        climb ||
+        swim ||
+        grip
+      )
+        return
+      attack = true
+      drawStart = t
+      held = 0
+      bowReady = t + 1
+    } else if (attack) {
+      pending = clamp((t - drawStart) / 0.8)
+      attack = false
+      nextShot = t + 0.49
+      bowReady = t + 0.72
+    }
+    return
+  }
   if (id === 'attack') {
     attack = on
     if (on) {
@@ -676,22 +765,33 @@ function action(id: string, on: boolean) {
   }
   if (id === 'block') {
     block = on
-    if (on) cancel()
+    if (on) {
+      cancel()
+      combatUntil = t + 3
+    }
   }
   if (!on) return
   if (id === 'jumpBtn') {
-    if (air) cancel()
+    if (air || bow) cancel()
     jump()
   }
-  if (id === 'dodge') dodge()
+  if (id === 'dodge') {
+    if (bow) cancel()
+    dodge()
+  }
   if (id === 'switch') {
     cancel()
     bow = !bow
-    message(bow ? '长弓 · 自动辅助瞄准' : '树枝棍', 1)
+    released = -2
+    nextShot = t
+    combatUntil = t + 3
+    bowReady = t + 0.5
+    message(bow ? '长弓 · 按住拖动瞄准，松开发射' : '树枝棍', 1)
   }
   if (id === 'take') collect()
 }
 for (const [id, icon, label] of [
+  ['sprint', 'dash', '冲刺'],
   ['jumpBtn', 'jump', '跳跃 / 展翼'],
   ['attack', 'blade', '攻击'],
   ['block', 'guard', '格挡'],
@@ -704,12 +804,31 @@ for (const [id, icon, label] of [
   b.setAttribute('aria-label', label)
   b.innerHTML = '<svg><use href="#' + icon + '"/></svg>'
   $('#pad').append(b)
+  let pointer = -1,
+    px = 0,
+    py = 0
   b.onpointerdown = (e) => {
+    if (pointer !== -1) return
+    pointer = e.pointerId
+    px = e.clientX
+    py = e.clientY
     b.setPointerCapture(e.pointerId)
     b.classList.add('down')
     action(id, true)
   }
-  b.onlostpointercapture = () => {
+  b.onpointermove = (e) => {
+    if (id !== 'attack' || pointer !== e.pointerId || !bow || !attack) return
+    heading += (e.clientX - px) * 0.004
+    pitch = clamp(pitch + (e.clientY - py) * 0.0035, -0.46, 1.15)
+    px = e.clientX
+    py = e.clientY
+  }
+  b.onpointercancel = () => {
+    if (id === 'attack' && bow) cancel()
+  }
+  b.onlostpointercapture = (e) => {
+    if (e.pointerId !== pointer) return
+    pointer = -1
     b.classList.remove('down')
     action(id, false)
   }
@@ -717,6 +836,7 @@ for (const [id, icon, label] of [
 const keys: Record<string, string> = {
   Space: 'jumpBtn',
   KeyJ: 'attack',
+  KeyR: 'sprint',
   KeyK: 'block',
   ShiftLeft: 'dodge',
   KeyQ: 'switch',
@@ -792,11 +912,34 @@ function simulate(dt: number) {
   pitch = clamp(pitch + dt * (key('ArrowDown') - key('ArrowUp')), -0.46, 1.21)
   const a = mx + key('KeyD') - key('KeyA'),
     b = mz + key('KeyW') - key('KeyS'),
-    mag = min(1, hypot(a, b))
+    input = min(1, hypot(a, b))
+  pace += (input - pace) * (1 - Math.exp(-dt * (input > pace ? 12 : 20)))
+  if (pace < 0.01) pace = 0
+  const mag = pace
+  const raiseBow = bow && (attack || pending >= 0 || mag < 0.35 || t < bowReady)
+  if (energy < 1) sprintSpent = true
+  if (energy > 18) sprintSpent = false
+  const sprint =
+    sprinting &&
+    !sprintSpent &&
+    mag > 0.5 &&
+    energy > 1 &&
+    !raiseBow &&
+    !block &&
+    !air &&
+    !climb &&
+    !swim &&
+    !grip &&
+    roll <= 0 &&
+    slash <= 0
+  if (sprint) energy -= dt * 13
   const orbit = bow ? 0 : clamp((8 - dist(trainer)) / 3)
-  const dir = heading - 1.24 * orbit + Math.atan2(a, b)
-  if (mag > 0.05 && slash <= 0 && roll <= 0) face = dir
-  if (bow || block) face = block && orbit > 0 ? direction(trainer) : heading
+  const dir = input > 0.02 ? heading - 1.24 * orbit + Math.atan2(a, b) : face
+  if (mag > 0.05 && slash <= 0 && roll <= 0)
+    face +=
+      Math.atan2(sin(dir - face), cos(dir - face)) * (1 - Math.exp(-dt * 18))
+  if (raiseBow || block)
+    face = block && orbit > 0 ? direction(trainer) : heading
   roll -= dt
   inv -= dt
   slash -= dt
@@ -808,7 +951,9 @@ function simulate(dt: number) {
   if (air) airTime += dt
   else airTime = 0
   if (attack) held += dt
-  if (queued || (attack && (bow || held > 0.38))) strike()
+  if (!bow && (queued || (attack && held > 0.38))) strike()
+  if (bow && (climb || swim || grip || air || roll > 0 || reaction > 0))
+    cancel()
   if (slash > 0 && (climb || swim || glide)) cancel()
   if (grip) {
     y = min(boss.root.position.y + 8.4, y + dt * 4.3)
@@ -831,7 +976,16 @@ function simulate(dt: number) {
             : 0
           : glide
             ? 13.5
-            : mag * (swim ? 3.9 : block ? 3 : 7.7)
+            : mag *
+              (swim
+                ? 3.9
+                : block || raiseBow
+                  ? 3
+                  : sprint
+                    ? 10.5
+                    : mag < 0.35
+                      ? 5.2
+                      : 7.7)
     const angle =
       roll > 0 || slash > 0 ? face : glide && mag < 0.05 ? heading : dir
     let dx = sin(angle) * speed * dt,
@@ -894,7 +1048,13 @@ function simulate(dt: number) {
         y = floor
         vy = 0
         air = glide = false
-        if (roll <= 0 && !block && (!steep || energy > 0) && slope(x, z) < 1.05)
+        if (
+          !sprint &&
+          roll <= 0 &&
+          !block &&
+          (!steep || energy > 0) &&
+          slope(x, z) < 1.05
+        )
           energy += dt * 20
       } else air = true
     }
@@ -1019,29 +1179,57 @@ function simulate(dt: number) {
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i],
       v = p.m.position
-    v.addScaledVector(p.v, dt)
     p.life -= dt
-    if (p.hostile) {
-      if (hypot(v.x - x, v.y - y - 1, v.z - z) < 1.31) {
-        hurt(1)
-        p.life = 0
+    if (!p.stuck) {
+      const before = v.clone()
+      if (!p.hostile) {
+        p.v.multiplyScalar(1 - drag * dt)
+        p.v.y -= gravity * dt
+        p.m.lookAt(before.clone().add(p.v))
       }
-    } else
-      for (const e of enemies) {
-        if (
-          e.alive &&
-          hypot(
-            v.x - e.x,
-            v.y - e.root.position.y - (e.k === 3 ? 5.7 : 0.83),
-            v.z - e.z,
-          ) < (e.k === 3 ? 3.7 : 1.16)
-        ) {
-          hit(e, save.power)
+      v.addScaledVector(p.v, dt)
+      if (p.hostile) {
+        if (hypot(v.x - x, v.y - y - 1, v.z - z) < 1.31) {
+          hurt(1)
           p.life = 0
-          break
+        }
+      } else {
+        const sweep = new T.Line3(before, v),
+          contact = new T.Vector3()
+        let nearest: typeof boss | undefined,
+          distance = Infinity,
+          weak = false
+        for (const e of enemies) {
+          if (!e.alive || !e.root.visible) continue
+          const bossShot = e === boss
+          center.copy(e.root.position)
+          center.y += bossShot ? 5.7 : e === trainer ? 1.15 : 0.87
+          sweep.closestPointToPoint(center, true, contact)
+          const d = before.distanceToSquared(contact)
+          if (
+            d >= distance ||
+            contact.distanceTo(center) > (bossShot ? 3.7 : 1.02)
+          )
+            continue
+          nearest = e
+          distance = d
+          weak = bossShot
+            ? e.hp <= 32 && contact.y > center.y + 1.3
+            : contact.y > center.y + 0.37
+        }
+        if (nearest) {
+          hit(nearest, p.damage * (weak ? 2 : 1), v, true)
+          if (weak) message('弱点命中', 0.65)
+          p.life = 0
+        } else if (v.y <= ground(v.x, v.z)) {
+          v.y = ground(v.x, v.z) - 0.05
+          p.m.clear()
+          p.stuck = true
+          p.life = 3
         }
       }
-    if (p.life <= 0 || v.y < ground(v.x, v.z)) {
+    }
+    if (p.life <= 0 || (p.hostile && v.y < ground(v.x, v.z))) {
       p.m.removeFromParent()
       projectiles.splice(i, 1)
     }
@@ -1053,9 +1241,9 @@ function simulate(dt: number) {
     o.spark.position.y = (o.type ? 0.98 : 1.45) + 0.1 * sin(t * 3 + i)
     if (dist(o) < 2.35 && abs(y - o.g.position.y) < 2.5) nearby = i
   }
-  animate(mag, dt)
+  animate(mag, dt, sprint, raiseBow)
 }
-function animate(mag: number, dt: number) {
+function animate(mag: number, dt: number, sprint: boolean, raiseBow: boolean) {
   const age = t - impact + 0.026
   flare.visible = age < 0.17
   flare.position.copy(origin)
@@ -1077,6 +1265,8 @@ function animate(mag: number, dt: number) {
   root.rotation.y = PI - face
   const moving = grip || climb
   const progress = phase(move, clamp(1 - slash / moves[move].length))
+  const aiming =
+    raiseBow && !block && !moving && !swim && !air && roll <= 0 && reaction <= 0
   if (slash > 0) pose(dt, moves[move].name, 1, progress)
   else if (reaction > 0) pose(dt, 'Hit_B', 1, 1 - reaction / 0.31)
   else if (roll > 0) pose(dt, 'Dodge_Forward', 1, 1 - roll / 0.36)
@@ -1089,25 +1279,71 @@ function animate(mag: number, dt: number) {
       ? pose(dt, 'Jump_Start', 1, airTime / 0.145)
       : pose(dt, 'Jump_Idle')
   else if (landing > 0) pose(dt, 'Jump_Land', 1, 1 - landing / 0.21)
-  else if (bow)
-    nextShot > t
-      ? pose(dt, '2H_Ranged_Shoot', 1, 1 - (nextShot - t) / 0.67)
-      : pose(dt, '2H_Ranged_Aiming')
   else if (mag > 0.08 || moving)
-    pose(dt, mag < 0.48 ? 'Walking_A' : 'Running_A', moving ? 0.84 : 1.46)
+    pose(
+      dt,
+      mag < 0.35 || aiming ? 'Walking_A' : 'Running_A',
+      moving
+        ? 0.84
+        : sprint
+          ? 1.7
+          : aiming
+            ? 0.74 + mag * 0.36
+            : 0.64 + mag * 0.72,
+    )
   else pose(dt, 'Idle')
+  const free =
+    !aiming &&
+    !block &&
+    !moving &&
+    !swim &&
+    !air &&
+    roll <= 0 &&
+    slash <= 0 &&
+    reaction <= 0
+  const stow =
+    !aiming &&
+    slash <= 0 &&
+    !block &&
+    (mag > 0.35 || t > combatUntil || moving || swim || air || roll > 0 || bow)
   body.rotation.x = swim ? 1.01 : glide ? 0.28 : 0
-  if ((moving && slash <= 0) || glide) {
-    for (const side of ['l', 'r']) {
-      const arm = player.obj('upperarm' + side)
-      arm.rotation.x = glide
-        ? -2.95
-        : -2.13 + 0.48 * sin(walk) * (side === 'l' ? 1 : -1)
-    }
-  }
-  shield.visible = sword.visible = !bow && !climb && !glide && !swim
-  gear!.bow.visible = bow && !glide && !moving
+  shield.visible = sword.visible = !stow && !aiming && !climb && !glide && !swim
+  gear!.bow.visible = aiming
   gear!.wings.visible = glide
+  const shotAge = t - released
+  const draw = attack ? clamp(held / 0.8) : pending >= 0 ? pending : 0
+  const string =
+    0.237 + draw * 0.41 + (shotAge < 0.15 ? 0.022 * Math.sin(shotAge * 95) : 0)
+  if (aiming)
+    gear!.pull(string, attack || pending >= 0 || shotAge > 0.36, pitch)
+  player.travel!(
+    dt,
+    sprint ? 1.15 : mag,
+    stow,
+    free && stow,
+    aiming ? gear!.bow : null,
+    shotAge < 0.26 ? string + 0.38 * (1 - shotAge / 0.26) : string,
+    climb || grip,
+    glide,
+    walk,
+  )
+  player.express!(
+    reaction > 0
+      ? 'hurt'
+      : energy < 18
+        ? 'tired'
+        : aiming || slash > 0 || block
+          ? 'focus'
+          : mag > 0.3
+            ? 'run'
+            : 'smile',
+  )
+  aimBlend += ((aiming ? 1 : 0) - aimBlend) * (1 - Math.exp(-dt * 13))
+  const fov = (innerWidth < innerHeight ? 74 : 56) - aimBlend * (9 + draw * 6)
+  if (abs(camera.fov - fov) > 0.01) {
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+  }
   sword.rotation.z =
     idleZ -
     1.07 *
@@ -1121,8 +1357,13 @@ function animate(mag: number, dt: number) {
   sh.visible = !swim
   sh.position.set(x, ground(x, z) + 0.085, z)
   const combat = boss.alive && dist(boss) < 19
-  const focus = y + (glide ? 1.82 : combat && !grip ? 3.25 : 1.41)
-  const length = zoom * (glide ? 1.39 : combat && !grip ? 1.96 : 1)
+  const focus =
+    y + (aiming ? 1.52 : glide ? 1.82 : combat && !grip ? 3.25 : 1.41)
+  const length = T.MathUtils.lerp(
+    zoom * (glide ? 1.39 : combat && !grip ? 1.96 : 1),
+    2.72,
+    aimBlend,
+  )
   // Orbit independently from the movement heading when a rock face blocks the boom.
   const clear = (a: number, p: number) => {
     for (let i = 0.55; i < length; i += 0.44) {
@@ -1137,7 +1378,7 @@ function animate(mag: number, dt: number) {
   let yaw = heading,
     tilt = pitch,
     reach = clear(yaw, tilt)
-  if (reach < 3.3 || (climbView && reach < 4.3)) {
+  if (reach < min(3.3, length) || (climbView && reach < 4.3)) {
     const gx = ground(x + 1, z) - ground(x - 1, z),
       gz = ground(x, z + 1) - ground(x, z - 1)
     const uphill = Math.atan2(gx, -gz)
@@ -1146,7 +1387,7 @@ function animate(mag: number, dt: number) {
     reach = clear(yaw, tilt)
     climbView = 1
   } else climbView = 0
-  while (reach < 3.3 && tilt < 1.49) {
+  while (reach < min(3.3, length) && tilt < 1.49) {
     tilt += 0.11
     reach = clear(yaw, tilt)
   }
@@ -1176,6 +1417,28 @@ function animate(mag: number, dt: number) {
     camera.translateY(kick * cos(t * 89))
     camera.translateZ(-kick * 2)
   }
+  if (aimBlend > 0.001) {
+    const offset = aimBlend * (innerWidth < innerHeight ? 0.41 : 0.9)
+    camera.translateX(offset)
+    if (camera.position.y < ground(camera.position.x, camera.position.z) + 0.18)
+      camera.translateX(-offset)
+    else camera.rotateY(Math.atan2(offset, 11))
+  }
+  sight.hidden = !aiming
+  if (aiming) {
+    targetPoint()
+    sight.style.setProperty('--draw', draw * 360 + 'deg')
+    sight.classList.toggle('full', draw >= 0.98)
+    if (pending >= 0) {
+      const start = gear!.bow.localToWorld(new T.Vector3(-0.038, 0.026, 0.09))
+      fire(start, aimPoint, false, pending)
+      released = t
+      pending = -1
+      gear!.nocked.visible = false
+      sound('arrow')
+      kick = 0.029
+    }
+  } else pending = -1
   for (const item of pickups) {
     if (!item.g.visible) continue
     const dx = item.x - x,
@@ -1275,6 +1538,8 @@ function drawMap(el: HTMLCanvasElement, full = false) {
   }
 }
 function panel(mode: string) {
+  pending = -1
+  sprinting = false
   attack = block = queued = false
   mx = mz = 0
   down.clear()
@@ -1327,7 +1592,7 @@ function panel(mode: string) {
     })
   } else {
     content.innerHTML =
-      '对练可反复练习。轻点三连击，按住追加旋击。<br>迎坡攀岩，空中再跳展翼，破甲后近身跳上巨兽。<br>WASD 移动，空格跳跃，J 攻击，K 格挡，Shift 闪避。<br>Q 换武器，E 拾取，B 背包，M 地图。'
+      '轻点三连击，长按旋击。跑动自动收起装备，按住冲刺加速。<br>切弓后轻点快射，按住拖动瞄准，松开发射。闪避取消拉弓。<br>迎坡攀岩，空中再跳展翼，破甲后近身跳上巨兽。<br>WASD 移动，空格跳跃，J 攻击，K 格挡，Shift 闪避。<br>R 冲刺，Q 换武器，E 拾取，B 背包，M 地图。'
     const qualityButton = document.createElement('button')
     const label = () =>
       (qualityButton.textContent = '画质 · ' + profiles[quality])
@@ -1339,14 +1604,21 @@ function panel(mode: string) {
     }
     label()
     footer.append(qualityButton)
+    const assistButton = document.createElement('button')
+    const labelAssist = () =>
+      (assistButton.textContent = '辅助瞄准 · ' + assistNames[assist])
+    assistButton.onclick = () => {
+      assist = (assist + 1) % 3
+      try {
+        localStorage.setItem('wilds.aim', String(assist))
+      } catch {}
+      labelAssist()
+    }
+    labelAssist()
+    footer.append(assistButton)
     content.append(
       document.createElement('br'),
-      '0.4.2 预览　' +
-        lastRate +
-        ' FPS　' +
-        screen.width +
-        ' × ' +
-        screen.height,
+      '0.5.0　' + lastRate + ' FPS　' + screen.width + ' × ' + screen.height,
     )
     button(muted ? '开启音效' : '关闭音效', () => {
       toggle()
@@ -1404,7 +1676,7 @@ function hud() {
   $('#stamina i').style.width = energy + '%'
   $('#stamina i').style.backgroundColor = energy < 22 ? '#ff8753' : ''
   $('#take').hidden = nearby < 0
-  $('#aim').hidden = !bow
+
   const icon = (id: string, name: string) =>
     $('#' + id + ' use').setAttribute('href', '#' + name)
   icon('attack', bow ? 'bow' : 'blade')
@@ -1465,6 +1737,12 @@ function hud() {
                   : t < 15 && dist(start) < 13
                     ? '向前跃下 · 再跳一次展开风翼'
                     : ''
+  if (!sight.hidden)
+    $('#hint').textContent = attack
+      ? held >= 0.8
+        ? '满弓 · 松开发射'
+        : '拉弓中 · 拖动瞄准'
+      : '轻点快射 · 按住拖动瞄准'
   drawMap(map)
 }
 let stopped = 0,

@@ -1,4 +1,4 @@
-Wilds 0.4.2 • Preview
+Wilds 0.5.0
 
 Knight and Rogue Hooded, skeletal animations
 Kay Lousberg, KayKit Adventurers Character Pack 1.0, CC0 1.0

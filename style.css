@@ -468,3 +468,47 @@ footer button:last-child {
     serif;
   transform: rotate(-6deg);
 }
+#pad #sprint {
+  bottom: 0;
+  right: 12.45em;
+  width: 3.5em;
+  height: 3.5em;
+}
+#sprint svg {
+  transform: rotate(-90deg);
+}
+#aim {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 36px;
+  height: 36px;
+  color: #fff9dc;
+  filter: drop-shadow(0 1px 2px #132333);
+}
+#aim::before,
+#aim::after,
+#aim i {
+  position: absolute;
+  content: '';
+  inset: 0;
+  border-radius: 50%;
+}
+#aim::before {
+  background: conic-gradient(#ffdb75 var(--draw, 0deg), #fffee875 0);
+  -webkit-mask: radial-gradient(transparent 56%, black 59%);
+}
+#aim::after {
+  inset: 15px;
+  background: currentColor;
+}
+#aim i {
+  inset: 7px;
+  border: 1px solid currentColor;
+}
+#aim.locked {
+  color: #7affdc;
+}
+#aim.full i {
+  border-width: 2px;
+  inset: 10px;
+}

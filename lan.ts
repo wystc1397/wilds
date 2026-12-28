@@ -1,4 +1,5 @@
-import { face } from './lanFace'
+import { skinLimbs } from './limbs'
+import { face, type Expression } from './lanFace'
 import { tunic } from './tunic'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -22,7 +23,11 @@ export function dressLan(body: T.Object3D, bone: (key: string) => T.Object3D) {
         '#include <begin_vertex>',
         `
  #include <begin_vertex>
+ #ifdef USE_SKINNING
+ vec3 n=normalize(transformedNormal);
+ #else
  vec3 n=normalize(normalMatrix*normal);
+ #endif
  vec3 sun=mat3(viewMatrix)*normalize(vec3(-.8,1.,-.35));
  exposure=dot(n,sun)*.73+.27*n.y;
  `,
@@ -402,6 +407,7 @@ export function dressLan(body: T.Object3D, bone: (key: string) => T.Object3D) {
       box(0xefc57a, x, 0.158 * s, 0.086, 0.029, 0.09, 0.023)
   }
   box(dark, 0, 0, -0.104, 0.06, 0.37, 0.135)
+  skinLimbs(body, bone, pieces, fabric, outline)
   for (const [target, batch] of pieces) {
     const geo = mergeGeometries(batch)
     const surface = target instanceof T.Mesh ? target : new T.Mesh()
@@ -412,12 +418,29 @@ export function dressLan(body: T.Object3D, bone: (key: string) => T.Object3D) {
     if (!target.name.startsWith('hand') && target !== bone('head'))
       surface.add(new T.Mesh(geo, outline))
   }
-  return (t: number, motion: number) => {
-    blink(t)
-    tail.rotation.x = 0.13 + motion * 0.45 + 0.086 * Math.sin(5 * t)
-    tail.rotation.z =
-      0.12 + 0.16 * Math.sin(t * 3.2) + motion * 0.22 * Math.sin(8 * t)
-    scarf.rotation.z = 0.16 * Math.sin(4.2 * t) + motion * 0.16
-    scarf.rotation.y = motion * 0.23 + 0.09 * Math.sin(3 * t)
+  let mood: Expression = 'smile'
+  let trail = 0,
+    drift = 0,
+    velocity = 0,
+    windVelocity = 0,
+    prev = 0
+  return {
+    express: (value: Expression) => {
+      mood = value
+    },
+    update: (t: number, motion: number) => {
+      blink(t, mood)
+      const dt = Math.min(0.033, t - prev)
+      prev = t
+      velocity += ((motion - trail) * 80 - 12 * velocity) * dt
+      trail += velocity * dt
+      windVelocity += ((trail - drift) * 73 - 10 * windVelocity) * dt
+      drift += windVelocity * dt
+      tail.rotation.x = 0.17 + trail * 0.68 + 0.067 * Math.sin(4 * t)
+      tail.rotation.z =
+        0.21 + 0.12 * Math.sin(t * 3.2) + drift * 0.19 * Math.sin(8 * t)
+      scarf.rotation.z = 0.115 * Math.sin(4.2 * t) + drift * 0.25
+      scarf.rotation.y = drift * 0.25 + 0.08 * Math.sin(3 * t)
+    },
   }
 }

@@ -37,6 +37,14 @@ const assert = require('node:assert/strict')
         ['hips', 'spine'],
         ['spine', 'chest'],
         ['chest', 'head'],
+        ['upperarml', 'lowerarml'],
+        ['upperarmr', 'lowerarmr'],
+        ['lowerarml', 'wristl'],
+        ['lowerarmr', 'wristr'],
+        ['upperlegl', 'lowerlegl'],
+        ['upperlegr', 'lowerlegr'],
+        ['lowerlegl', 'footl'],
+        ['lowerlegr', 'footr'],
         ['wristl', 'handl'],
         ['wristr', 'handr'],
       ]
@@ -53,6 +61,18 @@ const assert = require('node:assert/strict')
         for (let step = 0; step < 10; step++) {
           player.pose(0.12, name, 1, step / 10)
           player.pose(0.016, name, 1, step / 10)
+          if (name === 'Running_A' || name === 'Idle')
+            player.travel(
+              0.12,
+              name === 'Idle' ? 0 : 1,
+              true,
+              true,
+              null,
+              0,
+              false,
+              false,
+              step,
+            )
           player.root.updateMatrixWorld(true)
           const center = player.obj('spine').getWorldPosition(new T.Vector3())
           for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {

@@ -1,3 +1,4 @@
+import { traveller } from './motion'
 import { dressLan } from './lan'
 import * as T from 'three'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
@@ -123,7 +124,27 @@ export function fighter(asset: GLTF, clips: T.AnimationClip[], foe = false) {
   let time = 0,
     motion = 0
   const sh = shadow(scene, 0.56)
-  const gear = foe ? null : flightGear(root, obj('handslotl'))
+  const gear = foe ? null : flightGear(root)
+  const travel = foe ? null : traveller(obj, sword, shield)
+  // Restore the unmodified clip pose before advancing the mixer. Three may
+  // skip writing constant tracks, so procedural offsets must not accumulate.
+  const adjusted = foe
+    ? []
+    : [
+        'chest',
+        'head',
+        'upperarml',
+        'upperarmr',
+        'lowerarml',
+        'lowerarmr',
+        'wristl',
+        'wristr',
+        'handl',
+        'handr',
+      ].map((key) => {
+        const joint = obj(key)
+        return { joint, base: joint.quaternion.clone() }
+      })
   let active: T.AnimationAction | undefined
   function pose(dt: number, name: string, speed = 1, progress?: number) {
     const a = actions.get(name)!
@@ -140,16 +161,29 @@ export function fighter(asset: GLTF, clips: T.AnimationClip[], foe = false) {
     if (progress !== undefined)
       a.time = clamp(progress, 0, 0.9999) * a.getClip().duration
     a.timeScale = speed
+    for (const { joint, base } of adjusted) joint.quaternion.copy(base)
     mixer.update(dt)
+    for (const { joint, base } of adjusted) base.copy(joint.quaternion)
     if (flutter) {
       time += dt
       motion +=
         ((name === 'Idle' || name === 'Blocking' ? 0 : 1) - motion) *
         (1 - Math.exp(-dt * 8))
-      flutter(time, motion)
+      flutter.update(time, motion)
     }
   }
-  return { root, body, gear, sh, sword, shield, pose, obj }
+  return {
+    root,
+    body,
+    gear,
+    sh,
+    sword,
+    shield,
+    pose,
+    obj,
+    travel,
+    express: flutter?.express,
+  }
 }
 
 const count = 13

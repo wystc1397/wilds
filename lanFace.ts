@@ -2,7 +2,8 @@ import * as T from 'three'
 
 // Paint the facial features once in local face coordinates. Both profiles
 // share the silhouette of the jaw, cheeks and nose with the front view.
-function portrait(closed: boolean) {
+export type Expression = 'smile' | 'blink' | 'run' | 'focus' | 'hurt' | 'tired'
+function portrait(mood: Expression) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 512
   const c = canvas.getContext('2d')!
@@ -26,7 +27,31 @@ function portrait(closed: boolean) {
     blush.addColorStop(1, '#f2846300')
     c.fillStyle = blush
     c.fillRect(33, 154, 62, 60)
-    path('#422620', 'M14 128 Q41 109 75 128 Q44 117 16 134 Z')
+    for (const [x, y, r] of [
+      [15, 177, 1.9],
+      [28, 181, 1.45],
+      [37, 178, 1.15],
+      [56, 184, 1.3],
+    ]) {
+      c.fillStyle = '#b76a3b'
+      c.beginPath()
+      c.arc(x, y + side * (x % 3), r, 0, Math.PI * 2)
+      c.fill()
+    }
+    const focus = mood === 'focus' || mood === 'run'
+    path(
+      '#40221c',
+      focus
+        ? 'M14 134 Q52 103 77 123 Q48 115 18 140Z'
+        : mood === 'hurt'
+          ? 'M12 115 Q43 132 71 124 Q38 139 12 122Z'
+          : 'M14 122 Q38 89 74 118 Q40 103 16 129 Z',
+    )
+    const closed = mood === 'blink' || mood === 'hurt'
+    c.save()
+    c.translate(1, 157)
+    c.scale(1.04, focus ? 0.98 : 1.18)
+    c.translate(0, -157)
     if (closed) {
       path('#301c20', 'M16 161 Q40 173 76 154 Q47 181 16 161')
     } else {
@@ -35,8 +60,8 @@ function portrait(closed: boolean) {
       c.clip(new Path2D('M16 158 Q25 138 65 148 Q64 177 30 175 Z'))
       const iris = c.createLinearGradient(0, 145, 0, 176)
       iris.addColorStop(0, '#21141b')
-      iris.addColorStop(0.58, '#773c1a')
-      iris.addColorStop(1, '#efa542')
+      iris.addColorStop(0.58, '#a05012')
+      iris.addColorStop(1, '#ffcc52')
       c.fillStyle = iris
       c.beginPath()
       c.ellipse(39, 157, 15, 19, 0, 0, Math.PI * 2)
@@ -57,16 +82,32 @@ function portrait(closed: boolean) {
       c.restore()
       path(
         '#291920',
-        'M15 160 Q22 137 58 142 L71 141 L68 146 L69 147 Q68 157 62 161 L63 149 Q30 141 15 160',
+        'M15 160 Q19 133 57 140 L73 139 L68 145 Q69 157 62 161 L63 148 Q25 136 15 160',
       )
       path('#804330', 'M46 175 Q56 173 61 167 Q58 174 46 175')
       path('#bf774a', 'M20 142 Q38 131 56 137 Q35 134 20 142')
     }
     c.restore()
+    c.restore()
   }
   path('#bd7046', 'M1 172 L-4 186 L3 189 L-1 185 Z')
-  path('#62332d', 'M-25 202 Q-7 208 25 200 Q6 211 -20 205 Z')
-  path('#de915e', 'M-6 212 L8 211 L2 213 Z')
+  if (mood === 'smile' || mood === 'blink') {
+    const smile = 'M-29 194 Q-5 198 28 192 Q23 219 1 220 Q-20 218 -29 194'
+    path('#4a201d', smile)
+    c.save()
+    c.clip(new Path2D(smile))
+    path('#fff6db', 'M-26 195 Q-4 199 25 194 L21 200 Q-3 205 -22 200 Z')
+    path('#f18770', 'M-21 218 Q-5 199 23 214 L5 226Z')
+    c.restore()
+  } else if (mood === 'hurt' || mood === 'tired') {
+    path('#692e22', 'M-13 206 Q-4 191 13 204 Q0 213 -13 206')
+  } else
+    path(
+      '#703628',
+      mood === 'run'
+        ? 'M-21 201 Q0 204 22 199 Q0 209 -21 201'
+        : 'M-19 204 Q0 198 19 204 Q0 202 -19 204',
+    )
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 2
@@ -77,10 +118,10 @@ export function face(head: T.Object3D) {
   // Height, half-width, depth at forehead/cheek, depth at ear.
   const rings = [
     [-0.01, 0.005, 0.156, 0.15],
-    [0.002, 0.055, 0.184, 0.08],
-    [0.038, 0.131, 0.212, 0.005],
-    [0.08, 0.177, 0.222, -0.024],
-    [0.113, 0.202, 0.229, -0.028],
+    [0.002, 0.067, 0.184, 0.08],
+    [0.038, 0.146, 0.212, 0.005],
+    [0.08, 0.19, 0.222, -0.024],
+    [0.113, 0.21, 0.229, -0.028],
     [0.122, 0.207, 0.23, -0.028],
     [0.14, 0.212, 0.231, -0.027],
     [0.177, 0.219, 0.23, -0.021],
@@ -102,7 +143,7 @@ export function face(head: T.Object3D) {
         x = w * Math.sin(a),
         z = Math.cos(a)
       const nose =
-        0.023 * Math.exp(-((x * x) / 0.00034 + (y - 0.118) ** 2 / 0.00075))
+        0.015 * Math.exp(-((x * x) / 0.00034 + (y - 0.118) ** 2 / 0.00075))
       pos.push(
         x,
         y,
@@ -131,13 +172,16 @@ export function face(head: T.Object3D) {
     geo.setAttribute(name, new T.Float32BufferAttribute(data, size))
   geo.setIndex(idx)
   geo.computeVertexNormals()
-  const open = portrait(false),
-    shut = portrait(true)
-  const m = new T.MeshBasicMaterial({ map: open, vertexColors: true })
+  const textures = new Map<Expression, T.CanvasTexture>()
+  function get(mood: Expression) {
+    if (!textures.has(mood)) textures.set(mood, portrait(mood))
+    return textures.get(mood)!
+  }
+  const m = new T.MeshBasicMaterial({ map: get('smile'), vertexColors: true })
   const model = new T.Mesh(geo, m)
   model.castShadow = true
   head.add(model)
-  return (time: number) => {
-    m.map = time % 4.21 > 4.09 ? shut : open
+  return (time: number, mood: Expression) => {
+    m.map = get(mood === 'smile' && time % 4.21 > 4.09 ? 'blink' : mood)
   }
 }
