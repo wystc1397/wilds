@@ -49,10 +49,7 @@ scene.add(sun.target)
 export function updateSun(x: number, z: number) {
   if (
     sun.position.x !== 0 &&
-    sun.target.position.distanceToSquared(
-      new T.Vector3(x, sun.target.position.y, z),
-    ) <
-      8 ** 2
+    (x - sun.target.position.x) ** 2 + (z - sun.target.position.z) ** 2 < 8 ** 2
   )
     return false
   sun.target.position.set(x, ground(x, z), z)
@@ -158,6 +155,20 @@ export const time = clock
 const sky = skyDome()
 scene.add(sky)
 const moveMeadow = meadow(scene)
+let detail = 1
+let props: T.Group
+const dust = motes()
+export function worldDetail(level: number) {
+  detail = level
+  tile = ''
+  dust.geometry.setDrawRange(0, [48, 120, 192][level])
+  const size = [768, 1024, 1536][level]
+  if (sun.shadow.mapSize.x !== size) {
+    sun.shadow.map?.dispose()
+    sun.shadow.map = null
+    sun.shadow.mapSize.set(size, size)
+  }
+}
 const landMat = new T.MeshLambertMaterial({
   flatShading: false,
 })
@@ -497,8 +508,8 @@ function scenery() {
       part(decor, -0xedffff, x, 0.2, z, 3, rnd() * 2, 2, rock)
   }
   valley()
-  scene.add(canopy(), motes())
-  batch(decor, 180)
+  scene.add(canopy(), dust)
+  props = batch(decor, 135)
   const spray = new Float32Array(240 * 3)
   for (let i = 0; i < spray.length; i += 3) {
     const x = -92 + 10 * rnd()
@@ -542,16 +553,22 @@ export function animateWorld(t: number, x: number, z: number) {
   time.value = t
   sky.position.copy(camera.position)
   playerPos.value.set(x, ground(x, z), z)
-  moveMeadow(x, z)
+  moveMeadow(x, z, detail)
   const X = Math.round(x / 8),
     Z = Math.round(z / 8),
     key = X + ',' + Z
   if (tile === key) return
   tile = key
+  for (const obj of props.children) {
+    const sphere = (obj as T.InstancedMesh).boundingSphere!
+    obj.visible =
+      hypot(sphere.center.x - x, sphere.center.z - z) - sphere.radius <
+      [158, 220, 298][detail]
+  }
   for (const o of tiles) {
     const d = hypot(o.x - x, o.z - z)
-    o.mesh.geometry.setIndex(d > 235 ? o.far : o.near)
-    o.mesh.visible = d < 550
+    o.mesh.geometry.setIndex(d > [148, 205, 265][detail] ? o.far : o.near)
+    o.mesh.visible = d < [420, 500, 550][detail]
   }
 }
 export function buildWorld() {

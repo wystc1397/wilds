@@ -1,10 +1,10 @@
-# 风境 · Wilds V0.9.2
+# 风境 · Wilds V0.9.3
 
 [正式站](https://wystc1397.github.io/wilds/) · [构建与部署](https://github.com/wystc1397/wilds/actions/workflows/pages.yml)
 
 横屏游玩的单人 3D 动作冒险游戏。需要支持 WebGL 2 的浏览器。首次触控后启用音效。
 
-![风起高地](screenshots/v051/start.jpg)
+![风起高地](screenshots/v09/start.jpg)
 
 ## 岚 · 流沙旅人
 
@@ -28,7 +28,7 @@
 - 巨兽破甲后近身跳跃，爬上背部攻击晶核。低血量阶段可利用上升气流。
 - 键盘使用 WASD 移动、R 冲刺、空格跳跃、J 攻击、K 格挡、Shift 闪避、Q 切换武器、E 拾取、B 背包、M 地图、Esc 暂停。
 
-![长弓瞄准](screenshots/v051/aim.jpg)
+![长弓瞄准](screenshots/v09/aim.jpg)
 
 ## 存档
 
@@ -99,3 +99,14 @@ Three.js 渲染。lan.ts 和 lanFace.ts 装配 Blender 网格并生成表情，l
 ## V0.9.2 · 镜湖远景
 
 镜湖畔增加残破石拱和林带，山壁着色结合岩层、坡度、植被与海拔。水面加入波纹、阵雨扰动和霞光，草地使用阵风，空中光点随昼夜变化。
+
+## V0.9.3 · 移动端画质与测试
+
+岚的身体、服装、头部和发饰共 21,520 个三角面，加树枝棍与小木盾为 28,160。计数来自网格索引，不含描边、影子、弓箭和风翼的额外绘制。角色与道具使用 EXT_meshopt_compression。地形优先使用带 11 级 mipmap 的 KTX2，解码失败时退回 JPG。macOS 上可在安装 Blender 5.3 的环境里执行 `blender -b --factory-startup --python-exit-code 1 -P scripts/terrain_ktx.py` 重建地表贴图。
+
+画质选项保存在当前浏览器。连续低帧时会降低内部分辨率，并按档位调整地形 LOD、阴影、草叶密度和装饰物可见距离。分区控制绘制范围，场景仍在启动时生成。暂停菜单显示实际贴图模式及帧率。
+
+![高地正面](screenshots/v09/front.jpg)
+![湖畔挥击](screenshots/v09/contact.jpg)
+
+运行 `npm run play` 后另开终端执行 `WILD_URL=http://127.0.0.1:4195/ node scripts/mobile.cjs`。该脚本在 WebKit 移动视口短时转镜采样，验证三档画质、贴图回退和设置持久化。本机样本不能代表 iPhone 实机的持续帧率。真机验收需覆盖低电量模式、前后台恢复、连续游玩半小时后的发热与帧率。骨骼中心线检查通过也不能排除所有姿势下的穿插。

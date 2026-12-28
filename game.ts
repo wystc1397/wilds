@@ -1,3 +1,4 @@
+import { terrainTextures } from './textures'
 import { kinetics } from './motion'
 import { course, launchHeight } from './course'
 import { weather, forecast } from './weather'
@@ -25,6 +26,8 @@ import {
   updateSun,
   localShade,
   buildWorld,
+  worldDetail,
+  sun,
   animateWorld,
   landColor,
   part,
@@ -54,12 +57,18 @@ const renderer = new T.WebGLRenderer({
   alpha: false,
   powerPreference: 'high-performance',
 })
+const textures = terrainTextures(renderer)
 renderer.shadowMap.enabled = true
 renderer.shadowMap.autoUpdate = false
 renderer.shadowMap.type = T.PCFShadowMap
 let resolution = 1,
   quality = 1,
   lastRate = 0
+try {
+  const preset = localStorage.getItem('wilds.graphics')
+  if (preset && /^[012]$/.test(preset)) quality = Number(preset)
+} catch {}
+let detail = quality
 const profiles = ['流畅', '均衡', '高清']
 function resize() {
   const w = innerWidth,
@@ -79,7 +88,11 @@ function resize() {
 resize()
 addEventListener('resize', resize)
 buildWorld()
-const [knight, rogue, lan] = await combatants.catch((err) => {
+worldDetail(quality)
+const [[knight, rogue, lan], textureMode] = await Promise.all([
+  combatants,
+  textures,
+]).catch((err) => {
   $('#loading').textContent = '模型加载失败，请刷新重试'
   throw err
 })
@@ -1988,7 +2001,13 @@ function panel(mode: string) {
       (qualityButton.textContent = '画质 · ' + profiles[quality])
     qualityButton.onclick = () => {
       quality = (quality + 1) % 3
+      sampleTime = frames = lowWindows = highWindows = 0
       resolution = 1
+      detail = quality
+      try {
+        localStorage.setItem('wilds.graphics', String(quality))
+      } catch {}
+      worldDetail(detail)
       resize()
       label()
     }
@@ -2008,7 +2027,14 @@ function panel(mode: string) {
     footer.append(assistButton)
     content.append(
       document.createElement('br'),
-      '0.9.2　' + lastRate + ' FPS　' + screen.width + ' × ' + screen.height,
+      '0.9.3　' +
+        textureMode +
+        '　' +
+        lastRate +
+        ' FPS　' +
+        screen.width +
+        ' × ' +
+        screen.height,
     )
     button(muted ? '开启音效' : '关闭音效', () => {
       toggle()
@@ -2038,6 +2064,7 @@ $('#map').onclick = () => panel('map')
 $('#bagBtn').onclick = () => panel('bag')
 $('#pause').onclick = () => panel('pause')
 document.onvisibilitychange = () => {
+  last = 0
   if (document.hidden) {
     store()
     if (!dialog.open) panel('pause')
@@ -2150,22 +2177,24 @@ function hud() {
       : '轻点快射 · 按住拖动瞄准'
   drawMap(map)
 }
-let stopped = 0,
+let sampleTime = 0,
   last = 0,
   frames = 0,
-  windowStart = 0
+  lowWindows = 0,
+  highWindows = 0
 function frame(now: number) {
   requestAnimationFrame(frame)
   if (now - last < 14) return
-  let dt = min(0.083, (now - last) / 1000)
+  const wall = last ? (now - last) / 1000 : 1 / 60
+  let dt = min(0.083, wall)
   last = now
   if (dialog.open) return
+  sampleTime += wall
   const elapsed = dt
   while (dt > 0 && !dialog.open) {
     const sub = min(dt, 1 / 60)
     if (freeze > 0) {
       freeze -= sub
-      stopped += sub
     } else {
       t += sub
       simulate(sub)
@@ -2180,16 +2209,22 @@ function frame(now: number) {
     store()
     lastSave = t
   }
-  if (updateSun(x, z)) localShade(x, z)
-  renderer.shadowMap.needsUpdate = quality > 0 || frames % 2 === 0
+  const moved = updateSun(x, z)
+  if (moved) localShade(x, z)
+  renderer.shadowMap.needsUpdate =
+    moved ||
+    !sun.shadow.map ||
+    detail === 2 ||
+    frames % (detail ? 2 : 3) === 0 ||
+    frames === 1
   weather(save.clock, x, y, z, elapsed)
   renderer.render(scene, camera)
   if (!frames) document.getElementById('loading')?.remove()
   frames++
-  if (t - windowStart > 3) {
-    const fps = frames / (t - windowStart + stopped),
+  if (sampleTime > 3) {
+    const fps = frames / sampleTime,
       next = clamp(
-        resolution + (fps < 29 ? -0.13 : fps > 54 ? 0.05 : 0),
+        resolution + (fps < 32 ? -0.12 : fps > 54 ? 0.035 : 0),
         0.6,
         1,
       )
@@ -2198,8 +2233,17 @@ function frame(now: number) {
       resolution = next
       resize()
     }
-    stopped = 0
-    windowStart = t
+    lowWindows = fps < 32 ? lowWindows + 1 : 0
+    highWindows = fps > 54 && resolution > 0.88 ? highWindows + 1 : 0
+    if (
+      (lowWindows >= 2 && detail > 0) ||
+      (highWindows >= 4 && detail < quality)
+    ) {
+      detail += lowWindows >= 2 ? -1 : 1
+      worldDetail(detail)
+      lowWindows = highWindows = 0
+    }
+    sampleTime = 0
     frames = 0
   }
 }

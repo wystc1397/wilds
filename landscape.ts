@@ -1,3 +1,4 @@
+import { surfaces } from './textures'
 import * as T from 'three'
 import {
   ground,
@@ -15,16 +16,6 @@ const rand = () =>
   ((seed = Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
 export const clock = { value: 0 },
   playerPos = { value: new T.Vector3() }
-const loader = new T.TextureLoader()
-function tile(name: string) {
-  const tex = loader.load('./world/' + name + '.jpg')
-  tex.wrapS = tex.wrapT = T.RepeatWrapping
-  tex.anisotropy = 4
-  return tex
-}
-const cliff = tile('rock_face_03'),
-  grass = tile('grass_path_2'),
-  soil = tile('brown_mud_02')
 const noise = new T.DataTexture(
   Uint8Array.from({ length: 256 * 256 }, () => rand() * 256),
   256,
@@ -93,11 +84,7 @@ export function skyDome() {
 }
 export function terrainShader(mat: T.MeshLambertMaterial) {
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, wind, {
-      grassTex: { value: grass },
-      rockTex: { value: cliff },
-      soilTex: { value: soil },
-    })
+    Object.assign(s.uniforms, wind, surfaces)
     s.vertexShader =
       'varying vec3 P;varying vec3 N;\n' +
       s.vertexShader.replace(
@@ -399,10 +386,10 @@ export function meadow(scene: T.Scene) {
   scene.add(flowers)
   const attrs = flowers.geometry.attributes
   let prev = ''
-  return (x: number, z: number) => {
+  return (x: number, z: number, level: number) => {
     const X = Math.round(x / 6),
       Z = Math.round(z / 6),
-      key = X + ',' + Z
+      key = X + ',' + Z + ',' + level
     if (prev === key) return
     prev = key
     let i = 0,
@@ -423,7 +410,7 @@ export function meadow(scene: T.Scene) {
             continue
           const len =
             (0.24 + rand() * 0.37) * (0.9 + 0.22 * sin(a * 1.6 + b * 0.7))
-          for (let k = 0; k < 5; k++) {
+          for (let k = 0; k < [2, 4, 5][level]; k++) {
             const angle = rand() * PI * 2
             centers.setXYZ(
               i,
@@ -439,7 +426,7 @@ export function meadow(scene: T.Scene) {
             )
             i++
           }
-          if (f < 900 && rand() < 0.152) {
+          if (f < [300, 670, 900][level] && rand() < 0.152) {
             attrs.centerAt.setXYZ(f, a, h + len * 0.58, b)
             attrs.shape.setXYZ(f, len * 1.33, len * 1.5, 2)
             const tone = rand()

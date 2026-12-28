@@ -1,3 +1,4 @@
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { traveller } from './motion'
 import { dressLan } from './lan'
 import * as T from 'three'
@@ -6,7 +7,7 @@ import { scene, group, shadow } from './art'
 import { flightGear } from './actors'
 import { clamp, sin } from './terrain'
 
-const loader = new GLTFLoader()
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 export const combatants = Promise.all(
   ['Knight', 'Rogue', 'Lan090'].map((n) =>
     loader.loadAsync('./rig/' + n + '.glb'),
@@ -100,7 +101,12 @@ export function fighter(
       j.position.y = retarget(j.name, j.position.y)
     })
   const mixer = new T.AnimationMixer(body)
-  // Leave a smaller head and longer silhouette than the source rig.
+  // The sparring partner only needs five actions. Avoid building a second
+  // copy of the entire animation library on mobile.
+  if (foe)
+    clips = clips.filter((c) =>
+      ['Idle', 'Running_A', 'Hit_A', 'Death_A', moves[2].name].includes(c.name),
+    )
   const actions = new Map(
     clips.map((c) => {
       const clip = c.clone()

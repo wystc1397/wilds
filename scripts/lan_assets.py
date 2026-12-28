@@ -477,6 +477,7 @@ folder.mkdir(exist_ok=True)
 bpy.context.preferences.filepaths.save_version=0
 
 bpy.ops.export_scene.gltf(filepath=str(root/'public/rig/Lan090.glb'),export_format='GLB',
+                          export_meshopt_compression_enable=True,export_meshopt_extension="EXT_meshopt_compression",
                           export_all_influences=False,export_vertex_color='ACTIVE',export_animations=False)
 
 # Pack the game's painted artwork for inspection in the editable project.

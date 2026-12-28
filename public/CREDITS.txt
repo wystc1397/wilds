@@ -1,4 +1,4 @@
-Wilds 0.9.2
+Wilds 0.9.3
 
 Knight and Rogue Hooded, skeletal animations
 Kay Lousberg, KayKit Adventurers Character Pack 1.0, CC0 1.0
@@ -18,3 +18,8 @@ Creative Commons Zero 1.0
 https://creativecommons.org/publicdomain/zero/1.0/
 
 Three.js r169. See three-LICENSE.txt.
+
+Basis Universal transcoder distributed with Three.js, Binomial LLC.
+https://github.com/BinomialLLC/basis_universal — Apache 2.0, see basis-LICENSE.txt.
+Meshoptimizer decoder by Arseny Kapoulkine, MIT, see meshopt-LICENSE.txt.
+Mipmapped terrain textures use ETC1S in KTX2 containers. JPG fallback uses the same source artwork.
