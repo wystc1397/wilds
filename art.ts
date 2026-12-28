@@ -255,6 +255,7 @@ export function localShade(x: number, z: number) {
       shadeCasters.add(c)
 }
 function tree(x: number, z: number, s: number, autumn = false) {
+  if (x > 90 && x < 121 && z > 58 && z < 92) x -= 33
   if (x > 122 && x < 151 && z > 48 && z < 75) x = x < 136 ? x - 16 : x + 17
   // Relocate trees without changing seeded random draws for the rest of the world.
   if (Math.abs(x - 22) < 9 && Math.abs(z - 105) < 10) x += x < 22 ? -10 : 10
@@ -424,6 +425,10 @@ function scenery() {
       hypot(x - 22, z + 25) < 20
     )
       continue
+    if (x > 90 && x < 121 && z > 58 && z < 92) {
+      rnd()
+      continue
+    }
     if (x > 122 && x < 151 && z > 48 && z < 75) {
       rnd()
       continue
@@ -444,6 +449,19 @@ function scenery() {
   tree(-7.5, 85.2, 1.22, true)
   tree(9.5, 85, 1.48)
   tree(-11, 85, 1.3)
+  // Keep authored climbing towers separate from the seeded scenery.
+  for (const [x, z, h] of [
+    [105, 72, 5],
+    [110, 71, 2],
+    [100, 70, 7],
+  ]) {
+    const column = group(decor, x, ground(x, z), z)
+    for (let i = 0; i < h; i++)
+      part(column, i % 2 ? 0xc8b28e : 0xb09672, 0, i + 0.45, 0, 2.4, 0.99, 2.4)
+    part(column, 0x30736d, 0, h - 0.3, 0, 2.5, 0.28, 2.5)
+    part(column, 0xe2b358, 0, h - 0.12, 0, 2.54, 0.2, 2.54)
+    obstacles.push({ x, z, r: 1.22, h })
+  }
   ruin(6.8, 85, 3.3, 1.05, true)
   ruin(5.27, 85, 1.42, 1)
   for (let i = 0; i < 13; i++) {

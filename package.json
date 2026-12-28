@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "cannon-es": "0.20.0",
     "three": "^0.169.0"
   },
   "type": "module",
@@ -19,7 +20,8 @@
     "studio:paint": "open -a Krita art.local/Lan-*.ora",
     "studio:templates": "node scripts/studio-paint.cjs",
     "studio:qa": "node scripts/studio-qa.cjs",
-    "hero": "blender -b --factory-startup --python-exit-code 1 -P scripts/lan_assets.py -- --game"
+    "hero": "blender -b --factory-startup --python-exit-code 1 -P scripts/lan_assets.py -- --game",
+    "test:frontier": "node scripts/frontier.cjs"
   },
   "devDependencies": {
     "@types/three": "^0.169.0",

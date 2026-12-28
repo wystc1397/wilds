@@ -214,6 +214,8 @@ export function kinetics(bone: Joint, body: T.Object3D) {
     pace = 0,
     flight = 0,
     roll = 0,
+    braking = 0,
+    gaitSpeed = 0,
     clock = 0
   return (
     dt: number,
@@ -237,6 +239,9 @@ export function kinetics(bone: Joint, body: T.Object3D) {
     const delta = Math.atan2(Math.sin(angle - old), Math.cos(angle - old))
     old = angle
     const drive = free ? speed : 0
+    braking +=
+      (clamp((gaitSpeed - drive) * 2.3) - braking) * (1 - Math.exp(-dt * 18))
+    gaitSpeed += (drive - gaitSpeed) * (1 - Math.exp(-dt * 6))
     turn += (clamp(delta / Math.max(dt, 0.001), -4, 4) * drive - turn) * mix
     lean += (clamp((drive - pace) * 0.42, -0.14, 0.17) - lean) * mix
     pace += (drive - pace) * mix
@@ -248,6 +253,15 @@ export function kinetics(bone: Joint, body: T.Object3D) {
         0.088 * pace + lean + 0.035 * Math.sin(clock * 2.6) * (1 - pace),
       )
       chest.rotateZ(-turn * 0.047)
+      hips.rotateY(turn * 0.028)
+      chest.rotateY(-turn * 0.043)
+      head.rotateY(-turn * 0.035 + 0.075 * Math.sin(clock * 0.87) * (1 - pace))
+      chest.rotateX(-braking * 0.21)
+      hips.rotateX(0.18 * braking)
+      for (let i = 0; i < 2; i++) {
+        legs[i].rotateX(braking * (i ? 0.19 : 0.32))
+        shins[i].rotateX(-0.36 * braking)
+      }
       head.rotateY(turn * 0.053)
       head.rotateX(-lean * 0.65 - 0.04 * pace)
       const squash = clamp(landing / 0.21)

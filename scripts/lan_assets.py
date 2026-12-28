@@ -118,9 +118,14 @@ for y,w,front,base,back in rings:
     for i in range(segments):
         a = tau*i/segments
         x,z = w*sin(a),cos(a)
+        if game:
+            x *= 1-.048*exp(-((y-.055)/.038)**2)
         nose = .022*exp(-(x*x/.00034+(y-.119)**2/.00029))+.009*exp(-(x*x/.00025+(y-.145)**2/.0012))
         cheek = .007*exp(-((abs(x)-.116)**2/.0017+(y-.12)**2/.001))
         depth = (front-base)*z**.77+nose+cheek if z>0 else back*z
+        if game and z>0:
+            depth-=.004*exp(-((abs(x)-.08)/.045)**2-((y-.17)/.03)**2)
+            depth+=.003*exp(-(x/.05)**2-((y-.081)/.015)**2)
         light = min(1,max(0,(z-.1)*2),max(0,(y+.005)*25))
         vertex((x,y,base+depth),0xffffff if light==1 else 0xffe4d6,.72+.28*light,
                (.5+2*(x if z>0 else (w if x>0 else -w)),(y+.01)/.46))
@@ -177,6 +182,13 @@ if studio:
     for i,(x,z,y) in enumerate(verts):
         # Reduce the bulge above the ears without disturbing their silhouette.
         verts[i]=(x*(1-.084*min(1,max(0,(y-.18)/.135))),z,y)
+if game:
+    for side in (-1,1):
+        for j in range(3):
+            strand([0x44221c,0x74442a,0x34201a][j],[(side*.04,.415,.16),(side*(.123+.02*j),.375,.201-.015*j),
+                (side*(.221+.012*j),.273,.119-.023*j),(side*(.22+.017*j),.202-.016*j,.083),
+                (side*(.19+.008*j),.088-.025*j,.114)],.009-.002*j,.54,n=6,steps=5)
+        ball((side*.244,.047,.04),(.007,.008,.007),0xffd082,8)
 finish('Locks')
 
 for i in range(-2,3):
@@ -425,12 +437,18 @@ for side,s in [('l',1),('r',-1)]:
     trim(brass,.214,.069,.067,.013)
     attach(lower,lambda y:blend(upper,lower,(y+.05)/.101) if y<.08 else blend(lower,wrist,(y-.216)/.09))
     cloth(ink,[(-.036,.054,.053),(.03,.051,.05),(.104,.063,.052)])
+    if game:
+        trim(0x644234,.018,.059,.06,.021,.013*s)
+        trim(brass,.023,.06,.06,.004,.013*s)
     attach(wrist)
     ball((0,.055,0),(.068,.082,.055),ink)
     for i in range(4):
         x=(i-1.5)*.029
         y=.159-abs(i-1.2)*.009
-        strand(skinTone,[(x,.087,-.012),(x,y,.002),(x,y+.009,-.047),(x,.135,-.067)],.016,n=6,steps=2,taper=False)
+        if game:
+            ball((x,.102,.007),(.016,.022,.016),0xcc8959,8)
+            ball((x,.129,-.068),(.014,.016,.013),skinTone,8)
+        strand(skinTone,[(x,.087,-.012),(x,y,.002),(x,y+.009,-.047),(x,.135,-.067)],.016,n=10 if game else 6,steps=4 if game else 2,taper=False)
     strand(skinTone,[(s*.044,.051,-.02),(s*.067,.093,-.061),(s*.028,.118,-.082)],.022,n=7,steps=2,taper=False)
     attach(hand,lambda y:blend(wrist,hand,(y+.022)/.063))
     cloth(sea,[(-.026,.063,.062),(.048,.084,.081),(.126,.103,.102),(.19,.136,.134),(.222,.119,.12),(.249,.112,.114),(.274,.107,.107)],16,.055)

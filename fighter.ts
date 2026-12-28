@@ -206,12 +206,19 @@ export function fighter(
           : name === 'Idle' || name === 'Running_A'
             ? 0.135
             : 0.083
+      // Keep the same planted foot across gait changes.
+      const gait = /^(Walking|Running)_/
+      const phase =
+        active && gait.test(active.getClip().name) && gait.test(name)
+          ? active.time / active.getClip().duration
+          : 0
       if (active) active.fadeOut(fade)
       a.reset()
         .setEffectiveWeight(1)
         .setLoop(progress === undefined ? T.LoopRepeat : T.LoopOnce, Infinity)
         .fadeIn(active ? fade : 0.001)
         .play()
+      a.time = phase * a.getClip().duration
       active = a
     }
     a.paused = progress !== undefined
@@ -285,7 +292,9 @@ export class Blade {
     this.oldTip.copy(this.tip)
     sword.updateWorldMatrix(true, false)
     this.base.set(0, 0.18, 0).applyMatrix4(sword.matrixWorld)
-    this.tip.set(0, 1.41, 0).applyMatrix4(sword.matrixWorld)
+    this.tip
+      .set(0, sword.userData.tip ?? 1.41, 0)
+      .applyMatrix4(sword.matrixWorld)
     if (on) {
       this.buffer.copyWithin(6, 0)
       this.inner.copy(this.base).lerp(this.tip, 0.42).toArray(this.buffer)

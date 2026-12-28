@@ -117,6 +117,8 @@ export function terrainShader(mat: T.MeshLambertMaterial) {
  stone=mix(vec3(.117,.149,.196),vec3(.42,.43,.431),cracks);
  float ledge=fract(P.y*.38+.16*sin(P.x*.65+P.z*.38)+.39*stratum);
  float cut=1.-.23*cracks*(1.-smoothstep(.01,.11,ledge));
+ float moss=smoothstep(.42,.82,N.y+biome*.21)*smoothstep(.37,.78,stratum);
+ stone=mix(stone,vec3(.23,.34,.13),moss*.76);
  stone*=cut*(.57+.98*rockSample+.23*detail);
  stone+=vec3(.12,.098,.074)*smoothstep(.89,.99,ledge)*cracks;
  float shelf=smoothstep(.30,.82,N.y-.22*stratum+.24*biome);
@@ -171,6 +173,8 @@ export function lake() {
  float streak=smoothstep(.91,.997,lace)*smoothstep(.62,.84,jitter+n*.29);
  col+=streak*vec3(.32,.44,.43)*(1.-smoothstep(0.,110.,d));
  col=mix(col,vec3(.98,.65,.35),skyState.y*.35*pow(1.-max(0.,dot(eye,normal)),2.));
+ float caustic=abs(sin(uv.x*2.7+n*4.+t*.4)+cos(uv.y*3.6+w*2.-t*.6));
+ col+=vec3(.21,.35,.24)*(1.-smoothstep(.01,.15,caustic))*(1.-smoothstep(.5,5.,depth))*skyState.x;
  col+=foam*vec3(.68,.86,.9)+vec3(1.,.9,.61)*pow(max(0.,dot(ray,normalize(vec3(-.66,.241,-1.)))),420.);
  gl_FragColor=vec4(haze(col,d)*mix(vec3(.36,.46,.68),vec3(1.),skyState.x),1.);}`,
     }),
@@ -318,7 +322,9 @@ function sprites(data: number[][], flower = false) {
  vec3 right=normalize(vec3(viewMatrix[0].x,0.,viewMatrix[2].x));
  vec3 up=${flower ? 'vec3(0.,1.,0.)' : 'normalize(cross(right,normalize(p-cameraPosition)))'};
  p+=right*(position.x*shape.x+.023*shape.y*sin(t*2.+centerAt.x+uv.y)*uv.y)+up*position.y*shape.y;
- v=vec2((uv.x+shape.z)/3.,uv.y);c=tint*(.57+.65*uv.y);
+ v=vec2((uv.x+shape.z)/3.,uv.y);
+ c=tint*mix(vec3(.39,.55,.62),vec3(1.44,1.29,.91),smoothstep(.12,.91,uv.y+.24*(.5-uv.x)));
+ c*=.92+.11*sin(centerAt.z*.61+centerAt.x*.32);
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
  if(fade<.1)gl_Position=vec4(2.,2.,2.,1.);
  }`,
@@ -369,7 +375,9 @@ export function meadow(scene: T.Scene) {
  p.xz+=height*height*len*(vec2(breeze+.23,.12)+shape.yz*.52+bend*away*2.);
  p.xz+=shape.yz*position.x*(.027+len*.052);
  float sun=.48+.32*sin(p.z*.45+.63*p.x)+breeze*.5;
- c=mix(vec3(.038,.114,.012),mix(vec3(.28,.62,.047),vec3(.82,.92,.19),sun),height)*(.87+shape.z*.18);
+ c=mix(vec3(.023,.094,.048),mix(vec3(.28,.62,.047),vec3(.82,.92,.19),sun),height)*(.87+shape.z*.18);
+ c*=mix(vec3(.73,.84,1.),vec3(1.14,1.02,.84),.5+.5*sin(p.x*.27+p.z*.21+t*.18));
+ c+=vec3(.14,.13,.027)*height*height*max(0.,breeze);
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
  }`,
       fragmentShader: `uniform vec3 skyState;varying vec3 c;void main(){gl_FragColor=vec4(c*mix(vec3(.13,.18,.36),vec3(1.),skyState.x),1.);

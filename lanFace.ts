@@ -80,6 +80,13 @@ export function portrait(mood: Expression, detail = false) {
       path('#fffcf3', 'M16 158 Q25 138 65 148 Q64 177 30 175 Z')
       c.save()
       c.clip(new Path2D('M16 158 Q25 138 65 148 Q64 177 30 175 Z'))
+      if (detail) {
+        const soft = c.createLinearGradient(0, 143, 0, 159)
+        soft.addColorStop(0, '#64385b80')
+        soft.addColorStop(1, '#edddff00')
+        c.fillStyle = soft
+        c.fillRect(10, 140, 70, 25)
+      }
       const iris = c.createLinearGradient(0, 145, 0, 176)
       iris.addColorStop(0, '#21141b')
       iris.addColorStop(0.58, '#a05012')
@@ -112,6 +119,10 @@ export function portrait(mood: Expression, detail = false) {
         '#291920',
         'M15 160 Q19 133 57 140 L73 139 L68 145 Q69 157 62 161 L63 148 Q25 136 15 160',
       )
+      if (detail) {
+        path('#40202b', 'M59 146 L75 142 Q72 149 62 149Z')
+        path('#bd774b', 'M22 138 Q39 128 55 135 Q40 130 22 138')
+      }
       path('#804330', 'M46 175 Q56 173 61 167 Q58 174 46 175')
       path('#bf774a', 'M20 142 Q38 131 56 137 Q35 134 20 142')
     }

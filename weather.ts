@@ -32,6 +32,20 @@ const rain = new T.LineSegments(
 rain.frustumCulled = false
 scene.add(rain)
 
+export function climate(clock: number, z: number, y: number) {
+  const hour = (clock / 30) % 24
+  const sunlight = Math.cos(((hour - 12) * Math.PI) / 12)
+  const rain =
+    smooth(clamp((1.1 - Math.abs(hour - 15)) * 3)) +
+    smooth(clamp((1.35 - Math.abs(hour - 2)) * 3))
+  const temp =
+    20 +
+    6 * sunlight -
+    Math.max(0, y - 22) * 0.54 +
+    smooth(clamp((-z - 115) / 50)) * 21 -
+    rain * 5
+  return { temp: Math.round(temp), rain }
+}
 export function weather(
   seconds: number,
   x: number,
@@ -42,9 +56,7 @@ export function weather(
   const hour = (seconds / 30) % 24
   const light = smooth((Math.cos(((hour - 12) * Math.PI) / 12) + 0.27) * 2.25)
   const gold = 4 * light * (1 - light)
-  const wet =
-    smooth(clamp((1.1 - Math.abs(hour - 15)) * 3)) +
-    smooth(clamp((1.35 - Math.abs(hour - 2)) * 3))
+  const wet = climate(seconds, z, y).rain
   skyState.value.set(light, gold, wet)
   sun.color.copy(cool).lerp(warm, light).lerp(sunset, gold)
   sun.intensity = (0.36 + light * 2.42) * (1 - 0.57 * wet)

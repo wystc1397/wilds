@@ -1,4 +1,4 @@
-Wilds 0.9.3
+Wilds 0.32.0
 
 Knight and Rogue Hooded, skeletal animations
 Kay Lousberg, KayKit Adventurers Character Pack 1.0, CC0 1.0
@@ -23,3 +23,5 @@ Basis Universal transcoder distributed with Three.js, Binomial LLC.
 https://github.com/BinomialLLC/basis_universal — Apache 2.0, see basis-LICENSE.txt.
 Meshoptimizer decoder by Arseny Kapoulkine, MIT, see meshopt-LICENSE.txt.
 Mipmapped terrain textures use ETC1S in KTX2 containers. JPG fallback uses the same source artwork.
+
+Local crate simulation uses cannon-es 0.20.0. See cannon-LICENSE.txt.
