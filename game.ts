@@ -1926,7 +1926,7 @@ function panel(mode: string) {
     footer.append(assistButton)
     content.append(
       document.createElement('br'),
-      '0.8.0　' + lastRate + ' FPS　' + screen.width + ' × ' + screen.height,
+      '0.9.0　' + lastRate + ' FPS　' + screen.width + ' × ' + screen.height,
     )
     button(muted ? '开启音效' : '关闭音效', () => {
       toggle()

@@ -1,10 +1,10 @@
-Wilds 0.8.0
+Wilds 0.9.0
 
 Knight and Rogue Hooded, skeletal animations
 Kay Lousberg, KayKit Adventurers Character Pack 1.0, CC0 1.0
 https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/tree/672074b73ba276876a19e8816ecdc5241817ab47
 See rig/LICENSE.txt. Subset of animations, adapted proportions and materials,
-Original Lan face, hair, gear and pickup meshes in rig/Lan051.glb.
+Original Lan body, costume, face, hair, gear and pickup meshes in rig/Lan090.glb.
 Generated with Blender by scripts/lan_assets.py. Costume and motion in lan.ts.
 
 Surface textures from Poly Haven, CC0 1.0

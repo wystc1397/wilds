@@ -1,4 +1,4 @@
-# 风境 · Wilds V0.8.0
+# 风境 · Wilds V0.9.0
 
 [正式站](https://wystc1397.github.io/wilds/) · [构建与部署](https://github.com/wystc1397/wilds/actions/workflows/pages.yml)
 
@@ -10,13 +10,13 @@
 
 沿用 [04 号服装和 F 低马尾](docs/Lan-04F.png)，采用 [B 版五官](docs/Lan-faces.png)。下图是游戏模型的近景。角色在探索时会微笑、眨眼，跑动、瞄准、受伤和体力不足时会改变表情。
 
-![岚的面部](screenshots/v051/face.png)
+![岚的面部](screenshots/v09/face.png)
 
 ## 移动和探索
 
 左侧摇杆控制方向和速度，右侧空白处滑动转向。推动摇杆并按住向上的双箭头可冲刺，消耗体力。跑动时木盾和树枝棍自动收起，攻击或格挡时立即取出。
 
-![跑动正面、侧面与背面](screenshots/v051/run.png)
+![跑动正面、侧面与背面](screenshots/v09/run.png)
 
 跳起后再跳展开风翼，第三次跳跃收翼。迎坡攀岩，攀爬时闪避可松手。靠近宝箱和风果后按加号拾取。背包里的风果可恢复生命。点击小地图查看巨兽位置。
 
@@ -52,15 +52,15 @@
 - `npm run blender:check` 将 Knight 骨架导入 Blender，在临时目录导出无材质 GLB，再用 Three.js 播放动画并检查骨骼旋转。此检查不验证贴图。
 - `npm run blender:export -- ~/Desktop/Lan.blend ~/Desktop/Lan.glb` 导出场景，包含材质、蒙皮与动画，排除相机和灯光。请使用已存在的输出目录和新文件名。导出不会自动替换游戏角色。
 
-### 重建 V0.5.1 模型
+### 重建 V0.9.0 模型
 
-在仓库根目录运行 `blender -b --factory-startup --python-exit-code 1 -P scripts/lan_assets.py`。使用 Blender 5.3.0 验证。命令会重新生成 `art.local/Lan051-generated.blend` 和 `public/rig/Lan051.glb`，手工修改前请另存工程。常规游戏构建直接使用已导出的 GLB。
+在仓库根目录运行 `blender -b --factory-startup --python-exit-code 1 -P scripts/lan_assets.py`。使用 Blender 5.3.0 验证。命令会重新生成 `art.local/Lan090-generated.blend` 和 `public/rig/Lan090.glb`，手工修改前请另存工程。常规游戏构建直接使用已导出的 GLB。
 
-工程内七个网格按查看位置排布，运行时只读取各自的局部几何。Visage 的 UV 用于游戏内表情，Locks 和 Ponytail 分别绑定头骨和马尾摆动节点，Branch 和 Buckler 复用武器挂点。Windfruit 和 Coffer 由所有拾取点共享。编辑时请保留名称、原点和顶点颜色。
+Traveller 和 Coat 在 Blender 中按骨架绑定，运行时按骨名复用动画。Visage 的 UV 用于游戏内表情，Locks 和 Ponytail 分别绑定头骨和马尾摆动节点，Branch 和 Buckler 复用武器挂点。Windfruit 和 Coffer 由所有拾取点共享。编辑时请保留名称、原点和顶点颜色。
 
 ## 技术与发布
 
-Three.js 渲染。lan.ts 和 lanFace.ts 装配 Blender 网格并生成表情，limbs.ts 和 tunic.ts 在运行时创建四肢与衣物蒙皮，motion.ts 控制摆臂和双手瞄准，archery.ts 生成弓箭与弹道。角色复用 KayKit 骨架和动作。详见[素材与授权](public/CREDITS.txt)。
+Three.js 渲染。lan.ts 和 lanFace.ts 装配 Blender 网格并生成表情，limbs.ts 和 tunic.ts 在运行时连接蒙皮与材质，motion.ts 控制摆臂和双手瞄准，archery.ts 生成弓箭与弹道。角色复用 KayKit 骨架和动作。详见[素材与授权](public/CREDITS.txt)。
 
 在 main 开发。推送至 main 后 GitHub Actions 执行检查、构建和打包，同步 dist 到 gh-pages 根目录并核对首页资源。旧地址 /wilds/preview/v0.4.2/ 跳转到 /wilds/。
 
@@ -83,3 +83,9 @@ Three.js 渲染。lan.ts 和 lanFace.ts 装配 Blender 网格并生成表情，l
 ![逐风赛道](screenshots/v080/race.jpg)
 
 运行构建服务后，执行 `WILD_URL=http://127.0.0.1:4195/ node scripts/journey.cjs`，通过独立的 WebKit 浏览器上下文验证三座风塔、工坊、天气切换、滑翔挑战和纪录保存。
+
+## V0.9.0 · 流沙旅人
+
+![角色正侧背](screenshots/v09/idle.png)
+
+全身使用 Blender 网格，保留 KayKit 授权基础动作。脸部表情结合实时绘制和两组形态键。工程预览用的脸部和服装纹理由游戏内画布导出至 docs/lan。

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { skyState } from './landscape'
 
 // Paint the facial features once in local face coordinates. Both profiles
 // share the silhouette of the jaw, cheeks and nose with the front view.
@@ -123,9 +124,18 @@ export function face(head: T.Object3D, geo: T.BufferGeometry) {
   }
   const m = new T.MeshBasicMaterial({ map: get('smile'), vertexColors: true })
   const model = new T.Mesh(geo, m)
+  model.name = 'Expression'
+  const day = new T.Color(0xffffff),
+    moon = new T.Color(0xbcceff)
   model.castShadow = true
   head.add(model)
   return (time: number, mood: Expression) => {
-    m.map = get(mood === 'smile' && time % 4.21 > 4.09 ? 'blink' : mood)
+    m.color.copy(moon).lerp(day, skyState.value.x)
+    const eye = Math.max(0, 1 - Math.abs((time % 4.21) - 4.07) / 0.113)
+    const smile = mood === 'smile'
+    model.morphTargetInfluences![0] +=
+      ((smile ? 1 : 0) - model.morphTargetInfluences![0]) * 0.22
+    model.morphTargetInfluences![1] = mood === 'hurt' ? 1 : smile ? eye : 0
+    m.map = get(smile && eye > 0.4 ? 'blink' : mood)
   }
 }

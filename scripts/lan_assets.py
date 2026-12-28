@@ -37,10 +37,16 @@ def finish(name, offset=(0, 0, 0)):
     bm.free()
     for poly in mesh.polygons:
         poly.use_smooth = name != 'Coffer'
-    if name == 'Visage':
+    if name in ('Visage','Coat'):
         layer = mesh.uv_layers.new()
         for loop in mesh.loops:
             layer.data[loop.index].uv = uv[loop.vertex_index]
+        if name=='Coat':
+            for poly in mesh.polygons:
+                if len(poly.vertices)==4 and any(uv[v][0]>.95 for v in poly.vertices):
+                    for i in poly.loop_indices:
+                        if layer.data[i].uv.x==0:
+                            layer.data[i].uv.x=1
     attr = mesh.color_attributes.new(name='Paint', type='BYTE_COLOR', domain='POINT')
     for i, c in enumerate(colors):
         attr.data[i].color = c
@@ -112,10 +118,10 @@ for y,w,front,base,back in rings:
 loft(0,72)
 finish('Visage')
 
-ball((0,.258,-.054),(.248,.216,.224),0x39211f,28)
+ball((0,.258,-.054),(.248,.216,.224),0x39211f,24)
 for s in [-1,1]:
     def lock(c,w,*points,d=.63):
-        strand(c,[(s*x,y,z) for x,y,z in points],w,d)
+        strand(c,[(s*x,y,z) for x,y,z in points],w,d, n=6,steps=3)
     ball((s*.224,.132,.006),(.045,.062,.036),0xffc88e)
     ball((s*.26,.133,.013),(.011,.04,.023),0xcb7953)
     lock(0xffcd94,.009,(.271,.102,.012),(.271,.147,.017),(.266,.16,-.006))
@@ -132,16 +138,16 @@ for s in [-1,1]:
     lock(0x45251f,.075,(.018*s,.373,.148),(.088,.36,.18),(.176,.29,.135),(.22,.157,.085))
     lock(0x60382a,.055,(.018*s,.37,.176),(.103,.407,.172),(.2,.335,.143),(.245,.158,.057))
     lock(0x995b3a,.009,(.032*s,.389,.2),(.105,.423,.204),(.174,.379,.185),(.218,.314,.159))
-    lock(0x2c191a,.015,(.028*s,.373,.183),(.128,.349,.206),(.199,.278,.163),(.227,.157,.075))
-    lock(0x38201d,.019,(.008*s,.384,.196),(.126,.317,.202),(.18,.19,.162),(.189,.051,.151),(.131,-.029+.03*s,.164))
+    lock(0x2c191a,.015,(.042*s,.361,.155),(.128,.349,.206),(.199,.278,.163),(.227,.157,.075))
+    lock(0x38201d,.019,(.008*s,.384,.196),(.126,.317,.202),(.18,.19,.162),(.189,.051,.151),(.124,-.07+.024*s,.169))
     lock(0x81472e,.004,(.092,.358,.21),(.158,.277,.2),(.176,.201,.179),(.187,.08,.158))
     lock(0x37201e,.008,(.047,.427,.149),(.186,.417,.144),(.264,.278,.101),(.248,.21,.085))
     lock(0x965c40,.007,(.074,.451,.064),(.192,.402,.038),(.253,.314,.025),(.259,.242,-.069))
     lock(0x30191b,.009,(.073,.462,.026),(.206,.421,-.057),(.284,.292,-.116),(.241,.213,-.204),(.054,.102,-.265))
 finish('Locks')
 
-for i in range(-3,4):
-    x=i*.029
+for i in range(-2,3):
+    x=i*.041
     strand([0x34201c,0x553126,0x734432][i%3],[(0,.015,0),(x*.6,-.104,-.115),
            (x,-.251,-.152+.024*sin(i*3.7)),(x*.92,-.423,-.133+.033*cos(i*3)),
            (x*.28-.042,-.665+.039*abs(i),-.155-.012*i)],.053)
@@ -178,22 +184,19 @@ strand(0x4a2922,[(0,0,-.036),(0,0,.036)],.341,n=48,taper=False,steps=1)
 for i in range(-3,4):
     x=i*.089
     start=len(verts)
-    for j in range(7):
-        a=x+.042*(j/3-1)
-        h=sqrt(.325**2-a*a)
+    for j in range(5):
+        a=x+.042*(j/2-1)
+        h=sqrt(.338**2-a*a)
         for y,z in [(-h,.02),(h,.02),(h,.049),(-h,.049)]:
             vertex((a,y,z),[0xc98143,0xd59654,0xbe7440][i%3])
     loft(start,4)
     for k in [-1,1]:
         strand(0x92512d,[(x+k*.023,.76*h*j,.05) for j in [-1,-.4,.3,1]],.0035)
-for z,r,c,w in [(.04,.327,0x573120,.021),(.059,.319,0xe8b05e,.006),(.054,.109,0x6d3c23,.009)]:
-    strand(c,[(r*sin(i*tau/48),r*cos(i*tau/48),z) for i in range(49)],w,taper=False,steps=1)
-for i in range(8):
-    a=i*tau/8
-    ball((.288*sin(a),.288*cos(a),.054),(.016,.016,.012),0xffca70,8)
-    strand(0xffce76,[(r*sin(a),r*cos(a),.057) for r in [.067,.124,.233 if i%2==0 else .16]],.019,.3)
-ball((0,0,.05),(.093,.093,.044),0x724026,20)
-ball((0,0,.074),(.062,.062,.033),0xe8a44a,16)
+for y in [-.158,.158]:
+    strand(0x7e4527,[(-.296,y,.068),(.296,y,.068)],.031,n=8,taper=False,steps=1)
+    for x in [-.201,.201]:
+        for dx in [-.012,.009]:
+            strand(0xf7c875,[(x+dx,y-.047,.05),(x+dx,y-.027,.101),(x+dx,y+.029,.101),(x+dx,y+.047,.05)],.012,n=5,taper=False,steps=2)
 strand(0x542e20,[(0,-.16,-.03),(0,-.103,-.112),(0,.103,-.112),(0,.16,-.03)],.036,taper=False)
 finish('Buckler',(-.75,0,0))
 
@@ -254,6 +257,216 @@ ball((0,.614,.5),(.047,.047,.017),0x242239,10)
 plank(0,.568,.503,.04,.083,.012,0x242239)
 finish('Coffer',(0,0,-1.73))
 
+# Build a deform rig from the licensed bind transforms. The original actions
+# are played on the same hierarchy in Three.js, not duplicated in this file.
+import json, struct
+from mathutils import Matrix, Quaternion
+data=(root/'public/rig/Knight.glb').read_bytes()
+nodes=json.loads(data[20:20+struct.unpack_from('<I',data,12)[0]])['nodes']
+basis=Matrix.Rotation(pi/2,4,'X')
+rest={}
+arm=bpy.data.armatures.new('Lan')
+rig=bpy.data.objects.new('LanRig',arm)
+bpy.context.collection.objects.link(rig)
+bpy.context.view_layer.objects.active=rig
+bpy.ops.object.mode_set(mode='EDIT')
+def bind(index,parent,world):
+    node=nodes[index]
+    if 'mesh' in node:
+        return
+    name=node['name'].replace('.','')
+    x,y,z,w=node.get('rotation',[0,0,0,1])
+    translation=V(node.get('translation',[0,0,0]))
+    if name=='hips':
+        translation.y+=.229
+    if name.startswith(('lowerleg','foot')):
+        translation.y*=1.61
+    world=world@Matrix.LocRotScale(translation,Quaternion((w,x,y,z)),None)
+    rest[name]=world
+    bone=arm.edit_bones.new(name)
+    bone.head=(0,0,0)
+    bone.tail=(0,.105,0)
+    bone.matrix=basis@world
+    bone.parent=parent
+    for child in node.get('children',[]):
+        bind(child,bone,world)
+bind(next(i for i,n in enumerate(nodes) if n['name']=='hips'),None,Matrix.Identity(4))
+bpy.ops.object.mode_set(mode='OBJECT')
+
+weights=[]
+def attach(name,blend=None):
+    for i in range(len(weights),len(verts)):
+        x,z,y=verts[i]
+        if name.startswith(('upperleg','lowerleg')):
+            y*=1.61
+        weights.append(blend(y/1.61 if name.startswith(('upperleg','lowerleg')) else y) if blend else {name:1})
+        verts[i]=tuple(basis@rest[name]@V((x,y,-z)))
+
+def skin(name):
+    finish(name)
+    obj=bpy.data.objects[name]
+    groups={k:obj.vertex_groups.new(name=k) for k in rest}
+    for i,row in enumerate(weights):
+        assert abs(sum(row.values())-1)<.0001
+        for key,w in row.items():
+            if w>0:
+                groups[key].add([i],w,'REPLACE')
+    obj.modifiers.new('Deform','ARMATURE').object=rig
+    obj.parent=rig
+    weights.clear()
+
+def cloth(c,profile,n=16,fold=0,tilt=0):
+    start=len(verts)
+    for y,w,d in profile:
+        for i in range(n):
+            a=i*tau/n
+            f=1+fold*(cos(6*a+14*y)+.42*sin(9*a-10*y))
+            vertex((w*sin(a)*f,y+tilt*sin(a),d*cos(a)*f),c,.96+.04*cos(6*a+14*y))
+    loft(start,n)
+
+def trim(c,y,w,d,h,tilt=0):
+    cloth(c,[(y-h/2,w*.955,d*.955),(y-h*.31,w,d),(y+h*.31,w,d),(y+h/2,w*.955,d*.955)],16,0,tilt)
+
+def blend(a,b,t):
+    t=max(0,min(1,t))
+    return {a:1-t,b:t}
+
+sand,cream,sea,ink,hide,dark,brass,skinTone=0xffdda2,0xffebc3,0x175463,0x241f2a,0xa45b31,0x512e23,0xffbb45,0xffc28b
+# Soft collar with opposing folds and overlapping edges.
+cloth(skinTone,[(-.12,.087,.083),(.015,.077,.081),(.09,.096,.09)])
+attach('head')
+for y,w,h,t,c in [(.149,.282,.091,-.046,0xe6911c),(.178,.273,.084,.052,0xffb62e),(.22,.225,.066,-.029,0xffc84b)]:
+    trim(c,y,w,w*.78,h,t)
+attach('chest')
+trim(dark,.151,.224,.174,.09)
+trim(hide,.151,.226,.178,.061)
+trim(dark,.087,.251,.19,.038,-.039)
+plank(0,.151,.187,.114,.092,.022,brass)
+plank(0,.151,.203,.079,.057,.016,dark)
+plank(-.038,.151,.216,.052,.013,.009,brass)
+plank(.202,.064,.121,.154,.169,.104,hide)
+plank(.202,.098,.181,.157,.088,.027,dark)
+ball((.202,.065,.204),(.015,.015,.01),brass,8)
+strand(brass,[(-.135,.115,.161),(-.163,-.006,.182),(-.231,-.028,.144),(-.241,.071,.097)],.009,taper=False)
+attach('spine')
+ball((0,.104,0),(.183,.091,.097),sea)
+attach('hips')
+for side,s in [('l',1),('r',-1)]:
+    upper,lower,wrist,hand,thigh,shin,foot=[k+side for k in ('upperarm','lowerarm','wrist','hand','upperleg','lowerleg','foot')]
+    cloth(sand,[(-.082,.058,.061),(-.035,.098,.097),(.03,.112,.109),(.11,.101,.102),(.178,.118,.111),(.226,.103,.105),(.27,.077,.08)],16,.036)
+    trim(sea,.164,.125,.121,.057)
+    for i in range(12):
+        zig=[]
+        for j in range(3):
+            a=(i+j*.5)*tau/12
+            zig.append((.126*sin(a),.149+.03*(j%2),.122*cos(a)))
+        strand(cream,zig,.004,n=4,steps=1,taper=False)
+    attach(upper,lambda y:blend(upper,lower,(y-.188)/.108))
+    cloth(skinTone,[(-.066,.074,.075),(.015,.082,.079),(.093,.068,.073),(.234,.047,.049),(.289,.05,.05)])
+    trim(sand,.024,.112,.112,.076,.015*s)
+    trim(cream,.067,.098,.1,.032,-.017*s)
+    trim(ink,.232,.067,.065,.078)
+    trim(brass,.214,.069,.067,.013)
+    attach(lower,lambda y:blend(upper,lower,(y+.05)/.101) if y<.08 else blend(lower,wrist,(y-.216)/.09))
+    cloth(ink,[(-.036,.054,.053),(.03,.051,.05),(.104,.063,.052)])
+    attach(wrist)
+    ball((0,.055,0),(.068,.082,.055),ink)
+    for i in range(4):
+        x=(i-1.5)*.029
+        y=.159-abs(i-1.2)*.009
+        strand(skinTone,[(x,.087,-.012),(x,y,.002),(x,y+.009,-.047),(x,.135,-.067)],.016,n=6,steps=2,taper=False)
+    strand(skinTone,[(s*.044,.051,-.02),(s*.067,.093,-.061),(s*.028,.118,-.082)],.022,n=7,steps=2,taper=False)
+    attach(hand,lambda y:blend(wrist,hand,(y+.022)/.063))
+    cloth(sea,[(-.026,.063,.062),(.048,.084,.081),(.126,.103,.102),(.19,.136,.134),(.222,.119,.12),(.249,.112,.114),(.274,.107,.107)],16,.055)
+    attach(thigh,lambda y:blend(thigh,shin,(y-.152)/.149))
+    cloth(sea,[(-.058,.111,.114),(.003,.126,.124),(.036,.115,.112),(.061,.094,.094),(.078,.103,.103),(.091,.084,.082)],16,.055)
+    attach(shin,lambda y:blend(thigh,shin,(y+.075)/.149))
+    cloth(hide,[(.056,.087,.086),(.08,.102,.099),(.12,.079,.08),(.17,.077,.081),(.19,.09,.085)],14,.025)
+    trim(dark,.091,.11,.106,.042)
+    plank(s*.105,.093,0,.023,.05,.064,brass)
+    plank(s*.118,.093,0,.011,.028,.039,dark)
+    trim(0x814025,.156,.088,.093,.026,.008)
+    attach(shin)
+    # Boot toe and sole in the foot's pitched coordinate frame.
+    for y0,r,c in [(.112,.036,0x392325),(.073,.069,hide)]:
+        start=len(verts)
+        for z,w,h in [(-.122,.058,.81),(-.072,.089,1.14),(.011,.09,1),(.089,.101,.78),(.152,.087,.65),(.18,.042,.43)]:
+            for j in range(12):
+                a=tau*j/12
+                y=y0+r*h*cos(a)
+                vertex((w*sin(a),y*.72+z*.694,y*.694-z*.72),c)
+        loft(start,12)
+    attach(foot)
+skin('Traveller')
+
+# Tailored hem, pleats and triangular front slit. Keep separate UVs at the wrap.
+for y,w,d,spine,chest,leg in [
+    [-0.087, 0.356, 0.226, 0, 0, 1],
+    [-0.068, 0.352, 0.225, 0, 0, 1],
+    [-0.034, 0.346, 0.221, 0, 0, 0.98],
+    [0.018, 0.336, 0.215, 0, 0, 0.94],
+    [0.106, 0.324, 0.233, 0.02, 0, 0.32],
+    [0.157, 0.304, 0.209, 0.13, 0, 0.05],
+    [0.211, 0.268, 0.19, 0.48, 0, 0],
+    [0.26, 0.22, 0.169, 0.88, 0, 0],
+    [0.31, 0.19, 0.14, 1, 0, 0],
+    [0.362, 0.18, 0.134, 1, 0, 0],
+    [0.42, 0.191, 0.136, 0.85, 0.15, 0],
+    [0.49, 0.207, 0.146, 0.53, 0.47, 0],
+    [0.56, 0.222, 0.155, 0.15, 0.85, 0],
+    [0.64, 0.244, 0.16, 0, 1, 0],
+    [0.69, 0.247, 0.149, 0, 1, 0],
+    [0.727, 0.216, 0.133, 0, 1, 0],
+    [0.763, 0.117, 0.108, 0, 1, 0],
+    [0.774, 0.052, 0.052, 0, 1, 0],
+  ]:
+    for i in range(48):
+        a=tau*i/48
+        x,z=sin(a),cos(a)
+        f=1+.029*leg*cos(10*a)+.018*sin(a*7+16*y)
+        split=leg*max(0,1-4*abs(x))**2
+        v=y+split*.104
+        v-=.046*leg
+        vertex((w*x*f,v,z*d*f),0xffffff,1,(i/48,(y+.087)/.861))
+        left=max(0,min(1,.5+x*3.5))
+        weights.append({'hips':1-spine-chest-leg,'spine':spine,'chest':chest,'upperlegl':leg*left,'upperlegr':leg*(1-left)})
+        verts[-1]=tuple(basis@rest['hips']@V((w*x*f,v,z*d*f)))
+loft(0,48)
+skin('Coat')
+
+for j in range(2):
+    start=len(verts)
+    for i in range(16):
+        t=i/15
+        for k in range(6):
+            a=k*tau/6
+            width=(.048+.035*t)*sin(a)
+            vertex((t*(.632-j*.056)+.013*cos(a),.073*sin(t*4)+width-j*.18*t,-.65*t+.014*cos(a)-t**4*width),0xffba33 if j else 0xffcc4c)
+    loft(start,6)
+finish('Sash')
+for name,offset in [('Visage',(0,0,0)),('Locks',(0,0,0)),('Ponytail',(0,.238,.105)),('Sash',(.107,.165,.19))]:
+    obj=bpy.data.objects[name]
+    joint='chest' if name=='Sash' else 'head'
+    if joint=='head':
+        obj.data.transform(Matrix.Diagonal((.85,1 if name=='Ponytail' else .85,1.23 if name=='Ponytail' else .85,1)))
+    obj.location=basis@rest[joint].translation+V(offset)*(.85 if joint=='head' else 1)
+    mod=obj.modifiers.new('Deform','ARMATURE')
+    mod.object=rig
+    obj.vertex_groups.new(name=joint).add(list(range(len(obj.data.vertices))),1,'REPLACE')
+    obj.parent=rig
+
+face=bpy.data.objects['Visage']
+face.shape_key_add(name='Basis')
+for mood in ['Smile','Blink']:
+    morph=face.shape_key_add(name=mood)
+    for v in morph.data:
+        x,z,y=v.co
+        if z>-.14: continue
+        if mood=='Smile':
+            v.co.z+=.01*exp(-((abs(x)-.102)**2/.002+(y-.102)**2/.001))
+            v.co.z-=.009*max(0,1-y/.079)
+        else:
+            v.co.y+=.007*exp(-((abs(x)-.076)**2/.001+(y-.168)**2/.0006))
 for screen in bpy.data.screens:
     for area in screen.areas:
         if area.type=='VIEW_3D':
@@ -262,6 +475,34 @@ for screen in bpy.data.screens:
 folder=root/'art.local'
 folder.mkdir(exist_ok=True)
 bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=str(folder/'Lan051-generated.blend'))
-bpy.ops.export_scene.gltf(filepath=str(root/'public/rig/Lan051.glb'),export_format='GLB',
-                          export_vertex_color='ACTIVE',export_animations=False)
+
+bpy.ops.export_scene.gltf(filepath=str(root/'public/rig/Lan090.glb'),export_format='GLB',
+                          export_all_influences=False,export_vertex_color='ACTIVE',export_animations=False)
+
+# Pack the game's painted artwork for inspection in the editable project.
+# The runtime switches expression textures itself.
+for obj in bpy.context.scene.objects:
+    if obj.type!='MESH':
+        continue
+    mat=bpy.data.materials.new(obj.name)
+    mat.use_nodes=True
+    tree=mat.node_tree
+    if obj.name in ('Visage','Coat'):
+        tex=tree.nodes.new('ShaderNodeTexImage')
+        artwork='smile.png' if obj.name=='Visage' else 'coat.png'
+        tex.image=bpy.data.images.load(str(root/'docs/lan'/artwork))
+        tex.image.pack()
+    else:
+        tex=tree.nodes.new('ShaderNodeVertexColor')
+        tex.layer_name='Paint'
+    tree.links.new(tex.outputs['Color'],tree.nodes.get('Principled BSDF').inputs['Base Color'])
+    obj.data.materials.append(mat)
+for screen in bpy.data.screens:
+    for area in screen.areas:
+        if area.type=='VIEW_3D':
+            view=area.spaces.active
+            view.shading.color_type='TEXTURE'
+            view.region_3d.view_location=(0,0,.97)
+            view.region_3d.view_rotation=Quaternion((1,0,0),pi/2)
+            view.overlay.show_overlays=False
+bpy.ops.wm.save_as_mainfile(filepath=str(folder/'Lan090-generated.blend'))

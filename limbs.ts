@@ -1,66 +1,47 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
-// Bake the four limb chains into one weighted draw batch. Local +Y points
-// from each joint to the next in the KayKit bind pose.
-export function skinLimbs(
+// Blender exports weights in skin-joint order. Reuse the animated rig by
+// name so a new Blender export may freely reorder the skin's joint palette.
+export function wardrobe(
   body: T.Object3D,
-  bone: (key: string) => T.Object3D,
-  pieces: Map<T.Object3D, T.BufferGeometry[]>,
-  material: T.Material,
-  outline: T.Material,
+  bone: (name: string) => T.Object3D,
+  parts: T.Object3D,
 ) {
   body.updateMatrixWorld(true)
-  const inverse = body.matrixWorld.clone().invert()
-  const batches: T.BufferGeometry[] = []
-  const bones: T.Bone[] = []
-  for (const side of ['l', 'r']) {
-    for (const chain of [
-      ['upperarm', 'lowerarm', 'wrist', 'hand'],
-      ['upperleg', 'lowerleg', 'foot'],
-    ]) {
-      const joints = chain.map((name) => bone(name + side) as T.Bone)
-      const first = bones.length
-      bones.push(...joints)
-      for (const [i, joint] of joints.entries()) {
-        const geometry = mergeGeometries(pieces.get(joint)!)
-        pieces.delete(joint)
-        const points = geometry.attributes.position,
-          indices = new Uint16Array(points.count * 4),
-          weights = new Float32Array(points.count * 4)
-        const length = joints[i + 1]?.position.y || 0
-        const span = chain.length === 3 ? 0.065 : 0.045
-        for (let v = 0; v < points.count; v++) {
-          const y = points.getY(v)
-          const parent = i > 0 && y < span
-          const child = i + 1 < joints.length && y > length - span
-          const blend =
-            parent || child
-              ? 0.42 *
-                (1 -
-                  T.MathUtils.smoothstep(parent ? y : length - y, -span, span))
-              : 0
-          indices[v * 4] = first + i
-          indices[v * 4 + 1] = first + i + (parent ? -1 : child ? 1 : 0)
-          weights[v * 4] = 1 - blend
-          weights[v * 4 + 1] = blend
-        }
-        geometry.setAttribute('skinIndex', new T.BufferAttribute(indices, 4))
-        geometry.setAttribute('skinWeight', new T.BufferAttribute(weights, 4))
-        geometry.applyMatrix4(
-          new T.Matrix4().multiplyMatrices(inverse, joint.matrixWorld),
-        )
-        batches.push(geometry)
+  function mesh(name: string) {
+    const src = parts.getObjectByName(name)
+    if (!(src instanceof T.Mesh)) throw Error('Missing character mesh ' + name)
+    return src
+  }
+  function wear(name: string, mat: T.Material, outline?: T.Material) {
+    const src = mesh(name)
+    if (!(src instanceof T.SkinnedMesh))
+      throw Error('Missing weights for ' + name)
+    const bones = src.skeleton.bones.map((b) => {
+      const joint = bone(b.name)
+      if (!(joint instanceof T.Bone)) throw Error('Missing joint ' + b.name)
+      return joint
+    })
+    const skeleton = new T.Skeleton(bones)
+    for (const material of [mat, outline])
+      if (material) {
+        const cloth = new T.SkinnedMesh(src.geometry, material)
+        cloth.name = name + (material === outline ? 'Outline' : '')
+        body.add(cloth)
+        cloth.bind(skeleton, body.matrixWorld)
+        cloth.frustumCulled = false
+        cloth.castShadow = material === mat
       }
-    }
   }
-  const skeleton = new T.Skeleton(bones)
-  const merged = mergeGeometries(batches)
-  for (const mat of [material, outline]) {
-    const mesh = new T.SkinnedMesh(merged, mat)
-    body.add(mesh)
-    mesh.bind(skeleton, body.matrixWorld)
-    mesh.castShadow = mat === material
-    mesh.frustumCulled = false
+  function rigid(name: string, joint: T.Object3D, offset = new T.Vector3()) {
+    const g = mesh(name).geometry as T.BufferGeometry
+    // Rigid attachments in the .blend are posed in bind space.
+    const pos = joint.getWorldPosition(new T.Vector3())
+    body.worldToLocal(pos).add(offset)
+    g.translate(-pos.x, -pos.y, -pos.z)
+    g.deleteAttribute('skinIndex')
+    g.deleteAttribute('skinWeight')
+    return g
   }
+  return { wear, rigid, mesh }
 }

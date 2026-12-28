@@ -8,7 +8,7 @@ import { clamp, sin } from './terrain'
 
 const loader = new GLTFLoader()
 export const combatants = Promise.all(
-  ['Knight', 'Rogue', 'Lan051'].map((n) =>
+  ['Knight', 'Rogue', 'Lan090'].map((n) =>
     loader.loadAsync('./rig/' + n + '.glb'),
   ),
 )
@@ -84,6 +84,20 @@ export function fighter(
     body = asset.scene
   root.add(body)
   const obj = (n: string) => body.getObjectByName(n)!
+  // Match the longer shins and thighs in the Blender bind pose, keeping
+  // the original ground plane and weapon reach across every action.
+  function retarget(name: string, y: number) {
+    if (foe) return y
+    return name === 'hips'
+      ? y + 0.229
+      : /^(lowerleg|foot)[lr]$/.test(name)
+        ? y * 1.61
+        : y
+  }
+  if (!foe)
+    body.traverse((j) => {
+      j.position.y = retarget(j.name, j.position.y)
+    })
   const mixer = new T.AnimationMixer(body)
   // Leave a smaller head and longer silhouette than the source rig.
   const actions = new Map(
@@ -92,6 +106,12 @@ export function fighter(
       clip.tracks = clip.tracks.filter(
         (k) => !k.name.endsWith('.scale') && !!obj(k.name.split('.')[0]),
       )
+      for (const track of clip.tracks)
+        if (track.name.endsWith('.position')) {
+          const joint = track.name.split('.')[0]
+          for (let i = 1; i < track.values.length; i += 3)
+            track.values[i] = retarget(joint, track.values[i])
+        }
       const a = mixer.clipAction(clip)
       a.clampWhenFinished = true
       return [clip.name, a]
@@ -111,7 +131,7 @@ export function fighter(
     'Throwable',
   ])
     obj(n)?.removeFromParent()
-  body.scale.set(0.88, 1.19, 0.95)
+  body.scale.set(0.88, foe ? 1.19 : 1.055, 0.95)
   const flutter = foe ? null : dressLan(body, obj, parts)
   if (foe) {
     obj('head').scale.setScalar(0.63)
