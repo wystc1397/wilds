@@ -532,3 +532,26 @@ footer button:last-child {
 .recipe button:disabled {
   opacity: 0.44;
 }
+#place #skyClock {
+  display: block;
+  font-size: 0.62em;
+  letter-spacing: 0.1em;
+  margin-top: 0.36em;
+  color: #fff5d8;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  dialog {
+    padding: 0.75rem 1rem;
+  }
+  #content canvas {
+    width: min(46dvh, 65vw);
+  }
+  footer {
+    gap: 0.4em;
+    margin-top: 0.5em;
+  }
+  footer button {
+    font-size: 13px;
+    padding: 0.52em 0.88em;
+  }
+}

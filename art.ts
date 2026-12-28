@@ -26,7 +26,7 @@ export const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(58, 1, 0.09, 720)
 scene.fog = new T.FogExp2(0xb5d9f0, 0.00442)
 scene.background = new T.Color(0xabe6f5)
-const sun = new T.DirectionalLight(0xffeac2, 2.78)
+export const sun = new T.DirectionalLight(0xffeac2, 2.78)
 const fill = new T.DirectionalLight(0xffecd4, 0.83)
 fill.position.set(0, 0, 1)
 scene.add(fill)
@@ -57,7 +57,8 @@ export function updateSun(x: number, z: number) {
   sun.position.copy(sun.target.position).add(new T.Vector3(-108, 124, -41))
   return true
 }
-scene.add(sun, new T.HemisphereLight(0xd8eaff, 0xb3929a, 1.54))
+export const ambient = new T.HemisphereLight(0xd8eaff, 0xb3929a, 1.54)
+scene.add(sun, ambient)
 export function group(parent: T.Object3D, x = 0, y = 0, z = 0) {
   const g = new T.Group()
   parent.add(g)

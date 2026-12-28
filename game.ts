@@ -1,3 +1,5 @@
+import { course, launchHeight } from './course'
+import { weather, forecast } from './weather'
 import { windTowers } from './beacons'
 import { arrow, launch, gravity, drag, lineClear } from './archery'
 import * as T from 'three'
@@ -95,6 +97,8 @@ const save = {
   meals: 0,
   shieldLv: 0,
   bowLv: 0,
+  clock: 300,
+  bestFlight: 0,
   power: 1,
   towers: [] as number[],
 }
@@ -125,6 +129,9 @@ for (const key of ['ore', 'meals', 'shieldLv', 'bowLv'] as const) {
 }
 save.bowLv = min(2, save.bowLv)
 save.shieldLv = min(2, save.shieldLv)
+if (!Number.isFinite(save.clock) || save.clock < 0) save.clock = 300
+if (!Number.isFinite(save.bestFlight) || save.bestFlight < 0)
+  save.bestFlight = 0
 const towers = windTowers()
 save.towers = towers
   .filter((o) => Array.isArray(save.towers) && save.towers.includes(o.id))
@@ -381,6 +388,7 @@ function travelTo(id: number) {
   tracking = -1
   store()
   message('抵达 · ' + o.name + '风塔')
+  return true
 }
 function collect() {
   const tower = atTower()
@@ -448,6 +456,7 @@ function cancel() {
   queued = attack = false
 }
 function practice() {
+  course.stop()
   unlock()
   cancel()
   combatUntil = t + 3
@@ -482,6 +491,7 @@ $('#trial').onclick = practice
 addEventListener('pointerdown', unlock, { once: true })
 addEventListener('keydown', unlock, { once: true })
 function respawn() {
+  course.stop()
   cancel()
   x = start.x
   z = start.z
@@ -1014,6 +1024,7 @@ for (const el of [stickEl, screen]) {
 screen.onwheel = (e) => (zoom = clamp(zoom + e.deltaY * 0.006, 4, 11))
 document.oncontextmenu = (e) => e.preventDefault()
 function simulate(dt: number) {
+  save.clock = (save.clock + dt) % 720
   const key = (a: string) => Number(down.has(a))
   heading += dt * 2.1 * (key('ArrowRight') - key('ArrowLeft'))
   pitch = clamp(pitch + dt * (key('ArrowDown') - key('ArrowUp')), -0.46, 1.21)
@@ -1041,7 +1052,11 @@ function simulate(dt: number) {
     slash <= 0
   if (sprint) energy -= dt * 13
   const orbit = bow ? 0 : clamp((8 - dist(trainer)) / 3)
-  const dir = input > 0.02 ? heading - 1.24 * orbit + Math.atan2(a, b) : face
+  const dir = course.active
+    ? clamp(a, -1, 1) * 0.85
+    : input > 0.02
+      ? heading - 1.24 * orbit + Math.atan2(a, b)
+      : face
   if (mag > 0.05 && slash <= 0 && roll <= 0)
     face +=
       Math.atan2(sin(dir - face), cos(dir - face)) * (1 - Math.exp(-dt * 18))
@@ -1093,8 +1108,13 @@ function simulate(dt: number) {
                     : mag < 0.35
                       ? 5.2
                       : 7.7)
-    const angle =
-      roll > 0 || slash > 0 ? face : glide && mag < 0.05 ? heading : dir
+    const angle = course.active
+      ? dir
+      : roll > 0 || slash > 0
+        ? face
+        : glide && mag < 0.05
+          ? heading
+          : dir
     let dx = sin(angle) * speed * dt,
       dz = -cos(angle) * speed * dt
     const h = ground(x, z),
@@ -1142,6 +1162,7 @@ function simulate(dt: number) {
         energy -= dt * 5
         vy = max(-1.52, vy - dt * 14)
         if (
+          !course.active &&
           towers.some(
             (o) => save.towers.includes(o.id) && dist(o) < 7 && y < o.y + 20,
           )
@@ -1362,6 +1383,23 @@ function simulate(dt: number) {
       o.halo.visible ? 0x51ffef : 0xffcc64,
     )
   }
+  const result = course.tick(dt, x, y, z, glide && save.hp > 0)
+  if (result === 'gate') sound('guard')
+  if (result === 'miss') message('挑战结束 · 从地图再次出发')
+  if (result === 'win') {
+    const first = !save.bestFlight
+    if (first) save.ore += 3
+    const record = first || course.elapsed < save.bestFlight
+    if (record) save.bestFlight = course.elapsed
+    store()
+    message(
+      (record ? '新纪录 · ' : '完成 · ') +
+        course.elapsed.toFixed(2) +
+        ' 秒' +
+        (first ? ' · 星矿 +3' : ''),
+      4,
+    )
+  }
   animate(mag, dt, sprint, raiseBow)
 }
 function animate(mag: number, dt: number, sprint: boolean, raiseBow: boolean) {
@@ -1522,7 +1560,7 @@ function animate(mag: number, dt: number, sprint: boolean, raiseBow: boolean) {
   camera.translateX(kick * sin(t * 131))
   camera.translateY(kick * cos(t * 89))
   camera.translateZ(-kick * 1.8)
-  if (dist(trainer) < 8 && !bow) {
+  if (!course.active && dist(trainer) < 8 && !bow) {
     const amount = clamp((8 - dist(trainer)) / 3),
       a = yaw - 1.24 * amount
     camera.position.set(
@@ -1804,6 +1842,36 @@ function panel(mode: string) {
           travelTo(o.id)
         },
       )
+    button('逐风挑战', () => panel('race'))
+  } else if (mode === 'race') {
+    $('h2').textContent = '逐风 · 高地航线'
+    content.innerHTML =
+      '20 秒内按顺序穿过 7 个光环，首胜奖励星矿 ×3。<br>自动向北滑翔，轻推摇杆左右修正。收翼或漏环即结束。<br>个人纪录　' +
+      (save.bestFlight ? save.bestFlight.toFixed(2) + ' 秒' : '暂无')
+    if (!save.towers.includes(0)) {
+      content.append(document.createElement('br'), '先点亮出生地西侧的风起塔')
+      button('追踪风起塔', () => {
+        tracking = 0
+        close()
+      })
+    } else if (course.active) {
+      button('结束挑战', () => {
+        course.stop()
+        close()
+      })
+    } else
+      button('起飞', () => {
+        close()
+        if (!travelTo(0)) return
+        z = 86
+        y = launchHeight
+        pitch = 0.14
+        pace = 0
+        air = glide = true
+        course.start()
+        message('逐风 · 穿过金色光环', 1.2)
+      })
+    button('返回地图', () => panel('map'))
   } else if (mode === 'death') {
     content.innerHTML = '风会带你回到初始高地'
     button('返回高地', () => {
@@ -1813,6 +1881,26 @@ function panel(mode: string) {
   } else {
     content.innerHTML =
       '轻点三连击，长按旋击。跑动自动收起装备，按住冲刺加速。<br>切弓后轻点快射，按住拖动瞄准，松开发射。闪避取消拉弓。<br>迎坡攀岩，空中再跳展翼，破甲后近身跳上巨兽。<br>WASD 移动，空格跳跃，J 攻击，K 格挡，Shift 闪避。<br>R 冲刺，Q 换武器，E 拾取，B 背包，M 地图。'
+    button('休息到清晨', () => rest(7))
+    button('休息到夜晚', () => rest(21))
+    function rest(hour: number) {
+      close()
+      if (
+        air ||
+        swim ||
+        climb ||
+        grip ||
+        slash > 0 ||
+        enemies.some((e) => e.alive && dist(e) < (e === boss ? 26 : 9))
+      ) {
+        message('请在安全地面休息')
+        return
+      }
+      save.clock = hour * 30
+      energy = 100
+      store()
+      message(hour === 7 ? '晨光初现' : '星夜降临')
+    }
     const qualityButton = document.createElement('button')
     const label = () =>
       (qualityButton.textContent = '画质 · ' + profiles[quality])
@@ -1838,7 +1926,7 @@ function panel(mode: string) {
     footer.append(assistButton)
     content.append(
       document.createElement('br'),
-      '0.7.0　' + lastRate + ' FPS　' + screen.width + ' × ' + screen.height,
+      '0.8.0　' + lastRate + ' FPS　' + screen.width + ' × ' + screen.height,
     )
     button(muted ? '开启音效' : '关闭音效', () => {
       toggle()
@@ -1932,8 +2020,10 @@ function hud() {
     $('#place span').textContent = region = name
     $('#place small').textContent = en
   }
-  $('#quest span').textContent =
-    tracking >= 0
+  $('#skyClock').textContent = forecast(save.clock)
+  $('#quest span').textContent = course.active
+    ? course.label()
+    : tracking >= 0
       ? towers[tracking].name +
         '风塔 · ' +
         Math.round(dist(towers[tracking])) +
@@ -1988,6 +2078,7 @@ function frame(now: number) {
   let dt = min(0.083, (now - last) / 1000)
   last = now
   if (dialog.open) return
+  const elapsed = dt
   while (dt > 0 && !dialog.open) {
     const sub = min(dt, 1 / 60)
     if (freeze > 0) {
@@ -2009,6 +2100,7 @@ function frame(now: number) {
   }
   if (updateSun(x, z)) localShade(x, z)
   renderer.shadowMap.needsUpdate = quality > 0 || frames % 2 === 0
+  weather(save.clock, x, y, z, elapsed)
   renderer.render(scene, camera)
   if (!frames) document.getElementById('loading')?.remove()
   frames++

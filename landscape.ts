@@ -43,8 +43,10 @@ for (let i = 0; i < heights.length; i++)
 const elevation = new T.DataTexture(heights, 401, 401, T.RedFormat)
 elevation.magFilter = elevation.minFilter = T.LinearFilter
 elevation.needsUpdate = true
-const wind = { t: clock, noiseMap: { value: noise } }
+export const skyState = { value: new T.Vector3(1, 0, 0) }
+const wind = { skyState, t: clock, noiseMap: { value: noise } }
 const atmosphere = `
+uniform vec3 skyState;
 uniform sampler2D noiseMap;
 uniform float t;
 float grain(vec2 uv){return texture2D(noiseMap,uv/256.).r;}
@@ -76,6 +78,14 @@ export function skyDome() {
  float lum=smoothstep(.35,.66,fbm(p+vec2(.12,.35)));
  c=mix(c,mix(vec3(.99,.99,1.),vec3(.68,.78,.91),smoothstep(.48,.58,lum)*.68),a*smoothstep(-.05,.13,d.y));
  c+=vec3(.56,.35,.12)*exp(-4.9*r)+.64*(1.-smoothstep(.039,.045,r))+.34*exp(-18.*r);
+ float light=skyState.x;
+ vec3 stars=mix(vec3(.26,.32,.53),vec3(.032,.058,.16),air);
+ vec2 skyUV=d.xz/(1.1+d.y)*97.;
+ float dotStar=step(.982,grain(floor(skyUV)+.5))*(1.-smoothstep(.0,.145,length(fract(skyUV)-.5)));
+ stars+=dotStar*smoothstep(.08,.27,d.y)+.8*(1.-smoothstep(.034,.037,r))+.25*exp(-12.*r)+a*.065;
+ c=mix(stars,c,light);
+ c=mix(c,vec3(1.,.49,.26),skyState.y*(1.-air)*.74);
+ c=mix(c,vec3(.49,.55,.64)*(.54+.46*light)+.16*n,.78*skyState.z);
  gl_FragColor=vec4(c,1.);}`,
     }),
   )
@@ -152,7 +162,7 @@ export function lake() {
  foam+=smoothstep(.835,.9,.6*n+.4*w)*.6;
  if(hero.y<0.)foam+=smoothstep(.7,1.,sin(14.*ripple-t*7.))*(1.-smoothstep(.3,2.,ripple));
  col+=foam*vec3(.68,.86,.9)+vec3(1.,.9,.61)*pow(max(0.,dot(ray,normalize(vec3(-.66,.241,-1.)))),420.);
- gl_FragColor=vec4(haze(col,d),1.);}`,
+ gl_FragColor=vec4(haze(col,d)*mix(vec3(.36,.46,.68),vec3(1.),skyState.x),1.);}`,
     }),
   )
 }
@@ -302,11 +312,11 @@ function sprites(data: number[][], flower = false) {
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
  if(fade<.1)gl_Position=vec4(2.,2.,2.,1.);
  }`,
-      fragmentShader: `uniform sampler2D image;varying vec2 v;varying vec3 c;varying float d;
+      fragmentShader: `uniform vec3 skyState;uniform sampler2D image;varying vec2 v;varying vec3 c;varying float d;
  void main(){
  vec4 f=texture2D(image,v);
  if(f.a<.43)discard;
- gl_FragColor=vec4(mix(f.rgb*c,vec3(.5,.74,.89),1.-exp(-d*(.001+.000013*d))),1.);
+ gl_FragColor=vec4(mix(f.rgb*c,vec3(.5,.74,.89),1.-exp(-d*(.001+.000013*d)))*mix(vec3(.055,.087,.21),vec3(1.),skyState.x),1.);
  #include <colorspace_fragment>
  }`,
     }),
@@ -352,7 +362,7 @@ export function meadow(scene: T.Scene) {
  c=mix(vec3(.038,.114,.012),mix(vec3(.28,.62,.047),vec3(.82,.92,.19),sun),height)*(.87+shape.z*.18);
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
  }`,
-      fragmentShader: `varying vec3 c;void main(){gl_FragColor=vec4(c,1.);
+      fragmentShader: `uniform vec3 skyState;varying vec3 c;void main(){gl_FragColor=vec4(c*mix(vec3(.13,.18,.36),vec3(1.),skyState.x),1.);
  #include <colorspace_fragment>
  }`,
     }),
