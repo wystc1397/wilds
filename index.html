@@ -8,10 +8,10 @@
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#183639" />
-    <title>风境 · WILDS</title>
-    <script type="module" crossorigin src="./assets/index-D_lyskyp.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/three-B9NXwhor.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-D3E6ZsQO.css">
+    <title>风境 0.18.0 · WILDS</title>
+    <script type="module" crossorigin src="./assets/index-CWrRV6DC.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-vc4Qs3v6.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-xmz3j2mq.css">
   </head>
   <body>
     <canvas id="screen"></canvas>
@@ -19,14 +19,9 @@
     <svg width="0" height="0" style="position: absolute">
       <defs>
         <symbol id="blade" viewBox="0 0 48 48">
-          <path d="M14 30 34 7 44 4 41 14 18 34zM4 41l9-10 4 4-10 9z" />
           <path
-            d="m8 25 15 15"
-            stroke="currentColor"
-            stroke-width="4"
-            stroke-linecap="round"
+            d="M4 40 18 25 17 16 21 19 22 22 34 10 36 4 43 4 45 10 31 23 37 22 34 26 26 28 10 45Z"
           />
-          <path stroke="#776846" stroke-width="1.5" d="M18 30 39 9" />
         </symbol>
         <symbol id="jump" viewBox="0 0 48 48">
           <circle cx="27" cy="8" r="5" />
@@ -83,6 +78,11 @@
       </defs>
     </svg>
     <main>
+      <button id="trial">
+        <svg><use href="#blade" /></svg><span>对练</span>
+      </button>
+      <button id="lock" hidden>锁定</button><div id="lockMark" hidden></div>
+      <div id="hits" hidden></div>
       <section id="status">
         <div id="hearts"></div>
         <div id="stamina"><i></i></div>
@@ -90,7 +90,7 @@
       </section>
       <section id="place">
         <div><i></i><span></span><i></i></div>
-        <small></small>
+        <small></small><small id="skyClock"></small>
       </section>
       <section id="enemy" hidden>
         <span></span>
@@ -103,7 +103,7 @@
         </button>
       </aside>
       <div id="notice"></div>
-      <div id="aim" hidden>＋</div>
+      <div id="aim" hidden><i></i></div>
       <div id="stick"><i></i></div>
       <div id="pad"></div>
       <button id="bagBtn" aria-label="背包">
@@ -111,6 +111,7 @@
       </button>
       <div id="hint"></div>
     </main>
+    <div id="loading">风 境　·　W I L D S　 /　0.18.0</div>
     <dialog>
       <h2></h2>
       <div id="content"></div>
