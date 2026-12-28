@@ -1,7 +1,11 @@
 """Build Lan's interchangeable parts. Coordinates are joint-local, Y up."""
 from math import sin, cos, pi, exp, sqrt
 from pathlib import Path
+import sys
 import bpy
+
+game = "--game" in sys.argv
+studio = "--studio" in sys.argv or game
 import bmesh
 from mathutils import Vector as V
 
@@ -105,9 +109,14 @@ rings = [
  (.17,.217,.228,-.025,.18),(.205,.22,.226,-.021,.181),
  (.241,.222,.225,-.02,.179),(.289,.217,.211,-.02,.174),
  (.34,.198,.188,-.02,.163),(.386,.145,.133,-.02,.128),(.419,.063,.055,-.02,.055)]
+if studio:
+    # Refine the profile without changing the painted eye and mouth landmarks.
+    rings = [v for a,b in zip(rings,rings[1:]) for v in
+             (a,tuple((x+y)/2 for x,y in zip(a,b)))] + [rings[-1]]
+segments = 112 if studio else 72
 for y,w,front,base,back in rings:
-    for i in range(72):
-        a = tau*i/72
+    for i in range(segments):
+        a = tau*i/segments
         x,z = w*sin(a),cos(a)
         nose = .022*exp(-(x*x/.00034+(y-.119)**2/.00029))+.009*exp(-(x*x/.00025+(y-.145)**2/.0012))
         cheek = .007*exp(-((abs(x)-.116)**2/.0017+(y-.12)**2/.001))
@@ -115,13 +124,13 @@ for y,w,front,base,back in rings:
         light = min(1,max(0,(z-.1)*2),max(0,(y+.005)*25))
         vertex((x,y,base+depth),0xffffff if light==1 else 0xffe4d6,.72+.28*light,
                (.5+2*(x if z>0 else (w if x>0 else -w)),(y+.01)/.46))
-loft(0,72)
+loft(0,segments)
 finish('Visage')
 
 ball((0,.258,-.054),(.248,.216,.224),0x39211f,24)
 for s in [-1,1]:
     def lock(c,w,*points,d=.63):
-        strand(c,[(s*x,y,z) for x,y,z in points],w,d, n=6,steps=3)
+        strand(c,[(s*x,y,z) for x,y,z in points],w,d, n=10 if studio else 6,steps=6 if studio else 3)
     ball((s*.224,.132,.006),(.045,.062,.036),0xffc88e)
     ball((s*.26,.133,.013),(.011,.04,.023),0xcb7953)
     lock(0xffcd94,.009,(.271,.102,.012),(.271,.147,.017),(.266,.16,-.006))
@@ -144,6 +153,30 @@ for s in [-1,1]:
     lock(0x37201e,.008,(.047,.427,.149),(.186,.417,.144),(.264,.278,.101),(.248,.21,.085))
     lock(0x965c40,.007,(.074,.451,.064),(.192,.402,.038),(.253,.314,.025),(.259,.242,-.069))
     lock(0x30191b,.009,(.073,.462,.026),(.206,.421,-.057),(.284,.292,-.116),(.241,.213,-.204),(.054,.102,-.265))
+    if studio:
+        # Uneven fringe, tapered temple strands, and fine arcs off the crown.
+        lock(0x522c24,.026,(.012,.397,.175),(.068,.362,.214),(.15,.295,.194),(.194,.216,.151),(.209,.126+.018*s,.126))
+        lock(0x9e6242,.003,(.014,.389,.201),(.069,.362,.231),(.15,.295,.212),(.19,.224,.162))
+        lock(0x502d26,.013,(.111,.421,.148),(.224,.358,.15),(.262,.245,.076),(.28,.196,.063))
+        lock(0x3a2022,.006,(.09,.429,.142),(.208,.398,.136),(.275,.31,.096),(.259,.198,.037))
+        lock(0x77452d,.004,(.012,.45,-.021),(.14,.484,-.052),(.244,.38,-.119),(.253,.236,-.189))
+        lock(0x482520,.005,(.106,.406,.152),(.182,.316,.195),(.209,.178,.149),(.192,.074,.175),(.174,.022,.19))
+        ball((s*.244,.092,.036),(.011,.012,.01),0xffce6b)
+        ball((s*.244,.068,.04),(.009,.017,.01),0x15919a)
+if studio:
+    strand(0x522b25,[(-.077,.435,.104),(-.049,.359,.221),(.031,.312,.241),(.083,.254,.224)],.012)
+    strand(0x4e2921,[(.048,.439,.072),(-.056,.509,.043),(-.132,.487,.035),(-.169,.45,.024)],.006)
+    # Unequal parting over the forehead and layered feathered tips.
+    for i in range(4):
+        strand([0x542e24,0x693927,0x40201e,0x753f27][i],
+               [(.106,.42,.11),(.044,.433-i*.017,.196),(-.058-i*.016,.377-i*.008,.225-i*.005),
+                (-.145-i*.021,.29+i*.012,.196-i*.023),(-.171-i*.027,.182+i*.025,.147-i*.022)],.028,.48,n=10,steps=6)
+    strand(0xb36f45,[(.062,.42,.201),(-.052,.383,.239),(-.124,.331,.224),(-.172,.263,.183)],.004)
+    strand(0x442121,[(.056,.411,.187),(.004,.354,.238),(-.058,.297,.245),(-.112,.267,.217)],.008)
+    strand(0x432021,[(.064,.391,.161),(.086,.361,.214),(.134,.281,.207),(.142,.19,.193)],.011)
+    for i,(x,z,y) in enumerate(verts):
+        # Reduce the bulge above the ears without disturbing their silhouette.
+        verts[i]=(x*(1-.084*min(1,max(0,(y-.18)/.135))),z,y)
 finish('Locks')
 
 for i in range(-2,3):
@@ -177,6 +210,10 @@ for i in range(10):
     y=-.183+i*.041
     strand([0xe3b972,0xc88b4a,0x995b36][i%3],
            [(0,y,0),(0,y+.007,0),(0,y+.037,0)],.059,n=12,taper=False,steps=1)
+if studio and not game:
+    # Retain grip size and shorten the projecting portion of the starter club.
+    for i,(x,z,y) in enumerate(verts):
+        verts[i]=(x,z,y-.53*max(0,y-.21))
 finish('Branch',(.62,0,-.6))
 
 # Round shield with clipped plank ends, a raised rim and brass sun compass.
@@ -316,6 +353,7 @@ def skin(name):
     weights.clear()
 
 def cloth(c,profile,n=16,fold=0,tilt=0):
+    if studio: n*=2
     start=len(verts)
     for y,w,d in profile:
         for i in range(n):
@@ -337,6 +375,11 @@ cloth(skinTone,[(-.12,.087,.083),(.015,.077,.081),(.09,.096,.09)])
 attach('head')
 for y,w,h,t,c in [(.149,.282,.091,-.046,0xe6911c),(.178,.273,.084,.052,0xffb62e),(.22,.225,.066,-.029,0xffc84b)]:
     trim(c,y,w,w*.78,h,t)
+if studio:
+    strand(0xffd16b,[(-.259,.202,.067),(-.151,.172,.192),(.046,.133,.222),(.211,.12,.142),(.264,.144,.075)],.007)
+    strand(0xc47723,[(-.239,.169,.113),(-.112,.14,.211),(.035,.117,.218),(.208,.104,.147)],.005)
+    for radius,color,z in [(.042,0x8d5127,.182),(.037,brass,.191),(.026,sea,.201),(.016,0x37bdc0,.207)]:
+        ball((.169,.169,z),(radius,radius,.011),color,16)
 attach('chest')
 trim(dark,.151,.224,.174,.09)
 trim(hide,.151,.226,.178,.061)
@@ -348,6 +391,19 @@ plank(.202,.064,.121,.154,.169,.104,hide)
 plank(.202,.098,.181,.157,.088,.027,dark)
 ball((.202,.065,.204),(.015,.015,.01),brass,8)
 strand(brass,[(-.135,.115,.161),(-.163,-.006,.182),(-.231,-.028,.144),(-.241,.071,.097)],.009,taper=False)
+if studio:
+    for i in range(9):
+        x=.136+.015*i
+        strand(0xf7b670,[(x,.113,.196),(x+.009,.113,.196)],.0016,n=5,taper=False,steps=1)
+    for i in range(6):
+        a=-.82+i*.108
+        ball((.229*sin(a),.151,.181*cos(a)),(.006,.006,.006),brass,8)
+    for x in [-.092,.092]:
+        plank(x,.151,.171,.021,.079,.019,0x69371f)
+        ball((x,.17,.182),(.005,.005,.005),brass,8)
+    for y in [.019,.042,.065]:
+        ball((-.15,y,.19),(.012,.012,.012),0x149192,8)
+    strand(brass,[(-.135,.115,.161),(-.15,.066,.19),(-.15,.022,.19),(-.163,-.006,.182)],.004,taper=False)
 attach('spine')
 ball((0,.104,0),(.183,.091,.097),sea)
 attach('hips')
@@ -476,7 +532,7 @@ folder=root/'art.local'
 folder.mkdir(exist_ok=True)
 bpy.context.preferences.filepaths.save_version=0
 
-bpy.ops.export_scene.gltf(filepath=str(root/'public/rig/Lan090.glb'),export_format='GLB',
+bpy.ops.export_scene.gltf(filepath=str(root/('public/rig/Lan100.glb' if game else 'studio/Lan.glb' if studio else 'public/rig/Lan090.glb')),export_format='GLB',
                           export_meshopt_compression_enable=True,export_meshopt_extension="EXT_meshopt_compression",
                           export_all_influences=False,export_vertex_color='ACTIVE',export_animations=False)
 
@@ -491,7 +547,8 @@ for obj in bpy.context.scene.objects:
     if obj.name in ('Visage','Coat'):
         tex=tree.nodes.new('ShaderNodeTexImage')
         artwork='smile.png' if obj.name=='Visage' else 'coat.png'
-        tex.image=bpy.data.images.load(str(root/'docs/lan'/artwork))
+        source=folder/('Lan-'+artwork)
+        tex.image=bpy.data.images.load(str(source if studio and source.exists() else root/'docs/lan'/artwork))
         tex.image.pack()
     else:
         tex=tree.nodes.new('ShaderNodeVertexColor')
@@ -506,4 +563,4 @@ for screen in bpy.data.screens:
             view.region_3d.view_location=(0,0,.97)
             view.region_3d.view_rotation=Quaternion((1,0,0),pi/2)
             view.overlay.show_overlays=False
-bpy.ops.wm.save_as_mainfile(filepath=str(folder/'Lan090-generated.blend'))
+bpy.ops.wm.save_as_mainfile(filepath=str(folder/('Lan100.blend' if game else 'Lan-Studio.blend' if studio else 'Lan090-generated.blend')))

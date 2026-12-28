@@ -42,7 +42,50 @@ export function monster(kind: number) {
   const stone = 0x384054,
     pale = 0x686777,
     fire = -0xff5925
-  if (boss) {
+  if (kind === 4) {
+    // A floating bronze astrolabe around a suspended wind crystal.
+    const jade = 0x246565,
+      brass = 0xe6aa4e,
+      light = -0x8bffff
+    part(body, stone, 0, 1.37, 0, 2.26, 2.7, 1.78, gem)
+    part(
+      body,
+      brass,
+      0,
+      1.63,
+      0.62,
+      1.24,
+      1.24,
+      0.64,
+      new T.TorusGeometry(0.62, 0.09, 6, 30),
+    )
+    part(body, light, 0, 1.61, 0.92, 0.88, 1.49, 0.74, gem)
+    for (const s of [-1, 1]) {
+      const arm = group(body, s * 1.41, 1.88, 0)
+      limbs.push(arm)
+      for (let i = 0; i < 3; i++) {
+        const feather = group(arm, s * i * 0.34, -i * 0.08, -i * 0.19)
+        feather.rotation.z = -s * (0.2 + i * 0.31)
+        part(
+          feather,
+          i === 1 ? brass : jade,
+          0,
+          0.29,
+          0,
+          0.68,
+          2.46 - i * 0.37,
+          0.88,
+          gem,
+        )
+        part(feather, light, 0, 0.44, 0.29, 0.19, 1.15, 0.18, gem)
+      }
+      part(body, brass, s * 0.4, 2.62, 0, 0.24, 1.22, 0.35, cone).rotation.z =
+        -s * 0.56
+    }
+    part(body, jade, 0, 2.35, 0, 1.77, 0.42, 1.55, cyl)
+    part(body, brass, 0, 2.55, 0, 1.92, 0.1, 1.66, cyl)
+    part(body, light, 0, 0.43, 0, 0.42, 0.78, 0.42, gem)
+  } else if (boss) {
     part(body, stone, 0, 5.6, 0, 7.7, 6.1, 5.11, rock)
     part(body, pale, 0, 8, 0.61, 4.38, 3.385, 3.65, rock)
     part(body, 0x1d1c32, 0, 8, 2.245, 3.1, 0.973, 0.55)

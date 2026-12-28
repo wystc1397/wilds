@@ -4,13 +4,25 @@ import { skyState } from './landscape'
 // Paint the facial features once in local face coordinates. Both profiles
 // share the silhouette of the jaw, cheeks and nose with the front view.
 export type Expression = 'smile' | 'blink' | 'run' | 'focus' | 'hurt' | 'tired'
-function portrait(mood: Expression) {
+export function portrait(mood: Expression, detail = false) {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 512
+  canvas.width = canvas.height = detail ? 1536 : 512
   const c = canvas.getContext('2d')!
-  c.scale(2, 2)
+  c.scale(canvas.width / 256, canvas.width / 256)
   c.fillStyle = '#ffcf99'
   c.fillRect(0, 0, 256, 256)
+  if (detail) {
+    const shade = c.createLinearGradient(0, 80, 0, 242)
+    for (const [y, col] of [
+      [0, '#ae493f'],
+      [0.32, '#ffcb9e'],
+      [0.72, '#ffdab4'],
+      [1, '#f4ae83'],
+    ] as const)
+      shade.addColorStop(y, col)
+    c.fillStyle = shade
+    c.fillRect(0, 0, 256, 256)
+  }
   c.translate(128, 0)
   const path = (color: string, d: string) => {
     c.fillStyle = color
@@ -38,6 +50,15 @@ function portrait(mood: Expression) {
       c.beginPath()
       c.arc(x, y + side * (x % 3), r, 0, Math.PI * 2)
       c.fill()
+    }
+    if (detail) {
+      for (let j = 0; j < 5; j++) {
+        c.save()
+        c.translate(46 + j * 4, 181 - Math.sin(j) * 2)
+        path('#db715a88', 'M0 0 L-3 6 L1 0Z')
+        c.restore()
+      }
+      path('#fff4d399', 'M47 182 Q51 180 54 182 Q51 184 47 182')
     }
     const focus = mood === 'focus' || mood === 'run'
     path(
@@ -71,6 +92,12 @@ function portrait(mood: Expression) {
       c.lineWidth = 2
       c.stroke()
       path('#24141b', 'M32 146 Q39 141 46 146 Q50 166 39 167 Q29 166 32 146')
+      if (detail) {
+        path('#ffde7a', 'M27 162 Q38 178 51 161 Q41 186 27 162')
+        path('#ffffffb0', 'M26 154 Q38 146 52 152 Q36 150 26 154')
+        path('#66353c55', 'M13 139 H75 V155 Q48 144 15 160Z')
+        path('#fff9bd', 'M33 165 l1 3 3 1 -3 1 -1 3 -1 -3 -3 -1 3 -1Z')
+      }
       for (const [x, y, r] of [
         [39 - side * 8, 151, 4.5],
         [39 + side * 8, 167, 2],
@@ -91,6 +118,7 @@ function portrait(mood: Expression) {
     c.restore()
     c.restore()
   }
+  if (detail) path('#fff5d3', 'M-3 178 Q-1 175 2 177 L0 181Z')
   path('#bd7046', 'M1 172 L-4 186 L3 189 L-1 185 Z')
   if (mood === 'smile' || mood === 'blink') {
     const smile = 'M-29 194 Q-5 198 28 192 Q23 219 1 220 Q-20 218 -29 194'
@@ -116,10 +144,10 @@ function portrait(mood: Expression) {
   return tex
 }
 
-export function face(head: T.Object3D, geo: T.BufferGeometry) {
+export function face(head: T.Object3D, geo: T.BufferGeometry, detail = false) {
   const textures = new Map<Expression, T.CanvasTexture>()
   function get(mood: Expression) {
-    if (!textures.has(mood)) textures.set(mood, portrait(mood))
+    if (!textures.has(mood)) textures.set(mood, portrait(mood, detail))
     return textures.get(mood)!
   }
   const m = new T.MeshBasicMaterial({ map: get('smile'), vertexColors: true })

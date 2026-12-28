@@ -255,6 +255,9 @@ export function localShade(x: number, z: number) {
       shadeCasters.add(c)
 }
 function tree(x: number, z: number, s: number, autumn = false) {
+  if (x > 122 && x < 151 && z > 48 && z < 75) x = x < 136 ? x - 16 : x + 17
+  // Relocate trees without changing seeded random draws for the rest of the world.
+  if (Math.abs(x - 22) < 9 && Math.abs(z - 105) < 10) x += x < 22 ? -10 : 10
   const y = ground(x, z),
     g = group(decor, x, y, z)
   obstacles.push({ x, z, r: 0.52 * s, h: 3 * s })
@@ -421,6 +424,10 @@ function scenery() {
       hypot(x - 22, z + 25) < 20
     )
       continue
+    if (x > 122 && x < 151 && z > 48 && z < 75) {
+      rnd()
+      continue
+    }
     if (s > 2.3) obstacles.push({ x, z, r: s * 0.38, h: s * 0.37 })
     part(
       decor,

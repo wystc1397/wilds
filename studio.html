@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="UTF-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  />
+  <title>岚 · 流沙旅人 | WILDS</title>
+  <link rel="stylesheet" href="./studio/style.css" />
+  <body>
+    <div id="land"></div>
+    <div id="tone"></div>
+    <div id="shade"></div>
+    <canvas id="view"></canvas>
+    <header>
+      <svg
+        viewBox="0 0 60 60"
+        width="46"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+      >
+        <circle cx="30" cy="30" r="23" />
+        <path
+          d="M30 1L36 24L59 30L36 36L30 59L24 36L1 30L24 24Z M30 17L38 30L30 43L22 30Z"
+          fill="#fff2bf"
+        />
+        <path d="M15 15L24 20M45 15L36 20M15 45L24 40M45 45L36 40" />
+      </svg>
+      WILDS
+    </header>
+    <aside>
+      <small>旅 人 图 鉴　 /　 01</small>
+      <h1>岚</h1>
+      <h2>流 沙 旅 人</h2>
+      <div class="rule">◆</div>
+      <small>L A N　 ·　 W I N D B O R N</small>
+    </aside>
+    <section>
+      <label>光照</label>
+      <nav id="light">
+        <button>晴昼</button><button>落日</button><button>月夜</button>
+      </nav>
+      <label>镜头</label>
+      <nav id="lens">
+        <button>全身</button><button>面部</button><button>衣装</button>
+      </nav>
+    </section>
+    <div id="hint">左右拖动旋转　·　双指或滚轮缩放</div>
+    <footer>
+      <nav id="motion">
+        <button>待机</button><button>行走</button><button>奔跑</button
+        ><button>挥击</button><button>射箭</button>
+      </nav>
+      <button id="pause">暂停</button><button id="reset">复位</button>
+    </footer>
+    <div id="loading">正在载入旅人…</div>
+    <script type="module" src="./studio/main.ts"></script>
+  </body>
+</html>

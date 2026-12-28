@@ -12,7 +12,14 @@
     "blender:export": "node scripts/blender.mjs export",
     "test": "node smoke.cjs",
     "play": "vite preview --host 0.0.0.0 --port 4195 --strictPort",
-    "trial": "node scripts/view.cjs"
+    "trial": "node scripts/view.cjs",
+    "studio:build": "vite build --config studio.config.mjs",
+    "studio": "vite preview --config studio.config.mjs --host 0.0.0.0 --port 4199 --strictPort",
+    "studio:model": "blender -b --factory-startup --python-exit-code 1 -P scripts/lan_assets.py -- --studio",
+    "studio:paint": "open -a Krita art.local/Lan-*.ora",
+    "studio:templates": "node scripts/studio-paint.cjs",
+    "studio:qa": "node scripts/studio-qa.cjs",
+    "hero": "blender -b --factory-startup --python-exit-code 1 -P scripts/lan_assets.py -- --game"
   },
   "devDependencies": {
     "@types/three": "^0.169.0",

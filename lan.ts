@@ -51,15 +51,17 @@ export function dressLan(
   outline.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace(
       '#include <begin_vertex>',
-      'vec3 transformed=position+normal*.006;',
+      parts.userData.studio
+        ? 'vec3 transformed=position+normal*.0025;'
+        : 'vec3 transformed=position+normal*.006;',
     )
   }
   const { wear, rigid, mesh } = wardrobe(body, bone, parts)
   wear('Traveller', fabric, outline)
-  wear('Coat', tunic())
+  wear('Coat', tunic(parts.userData.studio))
   const head = bone('head'),
     chest = bone('chest')
-  const blink = face(head, rigid('Visage', head))
+  const blink = face(head, rigid('Visage', head), parts.userData.studio)
   const locks = new T.Mesh(rigid('Locks', head), fabric)
   locks.castShadow = true
   head.add(locks)

@@ -7,10 +7,20 @@ import { scene, group, shadow } from './art'
 import { flightGear } from './actors'
 import { clamp, sin } from './terrain'
 
+function localStorageSafeLow() {
+  try {
+    return localStorage.getItem('wilds.graphics') === '0'
+  } catch {
+    return false
+  }
+}
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 export const combatants = Promise.all(
-  ['Knight', 'Rogue', 'Lan090'].map((n) =>
-    loader.loadAsync('./rig/' + n + '.glb'),
+  ['Knight', 'Rogue', localStorageSafeLow() ? 'Lan090' : 'Lan100'].map((n) =>
+    loader.loadAsync('./rig/' + n + '.glb').then((asset) => {
+      asset.scene.userData.studio = n === 'Lan100'
+      return asset
+    }),
   ),
 )
 const prefix = '1H_Melee_Attack_'

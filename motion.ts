@@ -266,7 +266,15 @@ export function kinetics(bone: Joint, body: T.Object3D) {
         (move === 2 || move === 5 ? 0.19 : 0.09) * (strike - recover) -
           0.06 * Math.sin(prep * Math.PI),
       )
-      head.rotateY(-side * twist * 0.055)
+      // Weight shifts from the rear leg through the hips, then the shoulders settle.
+      const load = Math.sin(prep * Math.PI)
+      const drive = strike - recover
+      hips.rotateY(side * twist * 0.085)
+      hips.rotateX(-0.052 * load + 0.064 * drive)
+      legs[0].rotateX(-0.12 * load + 0.07 * drive)
+      shins[0].rotateX(-0.15 * load)
+      chest.rotateZ(side * (0.06 * load - 0.08 * drive))
+      head.rotateY(-side * twist * 0.075)
     }
     for (let i = 0; i < 2; i++) {
       const sign = i ? 1 : -1

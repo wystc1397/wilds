@@ -1,0 +1,285 @@
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  --gold: #ffdf9c;
+  --edge: max(5vw, env(safe-area-inset-left), env(safe-area-inset-right));
+  margin: 0;
+  background: #173339;
+  color: #fffdf0;
+  font-family: 'Songti SC', serif;
+  overflow: hidden;
+  touch-action: none;
+}
+#land,
+#tone,
+#shade,
+canvas,
+#loading {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#land {
+  background: url(./highland.png) 50% 50% / cover;
+  transition:
+    filter 0.5s,
+    transform 0.5s;
+}
+#tone {
+  transition: background 0.5s;
+}
+#shade {
+  background:
+    linear-gradient(
+      90deg,
+      #062029bd,
+      transparent 42%,
+      transparent 68%,
+      #10313a55
+    ),
+    linear-gradient(transparent 68%, #08282111 78%, #061e24a8);
+}
+canvas {
+  touch-action: none;
+  pointer-events: auto;
+}
+header,
+aside,
+footer,
+section,
+#hint {
+  position: fixed;
+  text-shadow: 0 2px 10px #1239;
+}
+header,
+aside,
+#hint {
+  left: var(--edge);
+  pointer-events: none;
+}
+header {
+  top: max(5vh, env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  font: 600 20px Georgia;
+  letter-spacing: 0.32em;
+  gap: 10px;
+  color: #fff1cb;
+}
+aside {
+  top: 37%;
+  transform: translateY(-35%);
+}
+small,
+label {
+  font: 500 12px system-ui;
+  color: #ffeec3;
+  letter-spacing: 0.12em;
+}
+h1 {
+  font-size: clamp(80px, 10vw, 160px);
+  font-weight: 500;
+  margin: 0.08em 0 0.08em -0.04em;
+  line-height: 1.18;
+}
+h2 {
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  margin: 0;
+  font-size: clamp(19px, 2vw, 36px);
+}
+.rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0;
+  color: var(--gold);
+  font-size: 9px;
+}
+.rule:before,
+.rule:after {
+  content: '';
+  background: currentColor;
+  height: 1px;
+  width: 25%;
+}
+.rule:after {
+  width: 68%;
+  background: linear-gradient(90deg, currentColor, transparent);
+}
+aside small:last-child {
+  font: 11px Georgia;
+  letter-spacing: 0.13em;
+}
+section {
+  top: 6%;
+  right: var(--edge);
+  text-align: right;
+}
+label {
+  display: block;
+  font-weight: 600;
+  margin: 0 0 8px;
+  letter-spacing: 0.32em;
+  color: white;
+  text-shadow: 0 1px 4px #123;
+}
+nav,
+footer {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+}
+nav,
+footer > button {
+  background: #0c2833c9;
+  padding: 5px;
+  border: 1px solid #fff3cb66;
+  border-radius: 26px;
+  box-shadow: 0 4px 12px #10253032;
+}
+section nav {
+  margin-bottom: 22px;
+}
+button {
+  font: 500 14px system-ui;
+  letter-spacing: 0.08em;
+  padding: 9px 17px;
+  color: #fff9df;
+  border: none;
+  background: transparent;
+  border-radius: 32px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button[aria-pressed='true'] {
+  color: #293634;
+  background: linear-gradient(#ffefc7, #efce91);
+  box-shadow: 0 0 0 1px #fff2c0 inset;
+}
+@media (hover: hover) {
+  button:hover {
+    color: #ffc868;
+  }
+  button[aria-pressed='true']:hover {
+    color: #233;
+  }
+}
+footer {
+  bottom: max(4vh, env(safe-area-inset-bottom));
+  width: max-content;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 10px;
+}
+footer > button {
+  padding: 12px 16px;
+}
+#hint {
+  bottom: 6%;
+  font: 12px system-ui;
+  letter-spacing: 0.08em;
+}
+#loading {
+  display: grid;
+  place-items: center;
+  background: #123035;
+  letter-spacing: 0.3em;
+}
+@media (max-width: 1120px), (max-height: 580px) {
+  #hint {
+    display: none;
+  }
+  button {
+    padding: 7px 11px;
+    font-size: 12px;
+  }
+  nav {
+    padding: 3px;
+  }
+  footer {
+    gap: 5px;
+    bottom: max(2vh, env(safe-area-inset-bottom));
+  }
+  footer > button {
+    padding: 10px;
+  }
+  header {
+    font-size: 14px;
+  }
+  svg {
+    width: 30px;
+  }
+  section nav {
+    margin-bottom: 10px;
+  }
+}
+@media (max-height: 580px) {
+  aside {
+    top: 41%;
+  }
+  h1 {
+    font-size: 64px;
+  }
+  .rule {
+    margin: 8px 0;
+  }
+  small,
+  label {
+    font-size: 10px;
+  }
+  aside small:last-child {
+    font-size: 8px;
+  }
+  section {
+    top: 5%;
+  }
+  label {
+    margin-bottom: 4px;
+  }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  header {
+    font-size: 13px;
+  }
+  aside {
+    top: 13%;
+    transform: none;
+  }
+  aside small,
+  .rule,
+  label {
+    display: none;
+  }
+  h1 {
+    font-size: 52px;
+  }
+  h2 {
+    font-size: 13px;
+  }
+  section {
+    top: 6%;
+  }
+  button {
+    padding: 8px;
+    font-size: 12px;
+  }
+  nav {
+    gap: 0;
+  }
+  footer {
+    flex-wrap: wrap;
+    width: 98%;
+    bottom: max(3vh, env(safe-area-inset-bottom));
+  }
+  footer > button {
+    padding: 10px 8px;
+  }
+}

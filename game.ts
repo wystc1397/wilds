@@ -1,3 +1,17 @@
+import { slipstream } from './slipstream'
+import { camp, makeCamp, lamps } from './camp'
+import { rangeStart, shootingRange } from './range'
+import { outfits, tailor } from './colors'
+import {
+  marks,
+  launch as shrineGate,
+  courtyard,
+  shrine,
+  featherRun,
+} from './highland'
+import { shade, skyLight } from './studio/light'
+import { skyState } from './landscape'
+import { photoMode } from './photo'
 import { terrainTextures } from './textures'
 import { kinetics } from './motion'
 import { course, launchHeight } from './course'
@@ -61,10 +75,12 @@ const textures = terrainTextures(renderer)
 renderer.shadowMap.enabled = true
 renderer.shadowMap.autoUpdate = false
 renderer.shadowMap.type = T.PCFShadowMap
+let battery = false
 let resolution = 1,
   quality = 1,
   lastRate = 0
 try {
+  battery = localStorage.getItem('wilds.battery') === '1'
   const preset = localStorage.getItem('wilds.graphics')
   if (preset && /^[012]$/.test(preset)) quality = Number(preset)
 } catch {}
@@ -100,6 +116,19 @@ const player = fighter(knight, knight.animations, lan.scene),
   rival = fighter(rogue, knight.animations, null),
   blade = new Blade(),
   saveKey = 'windRealm-v050'
+if (lan.scene.userData.studio) shade(player.root, lan.scene)
+const streams = slipstream(player.gear!.wings)
+let gustUntil = -1,
+  gustReady = -1
+const photo = photoMode(
+  dialog,
+  renderer,
+  scene,
+  camera,
+  player.root,
+  player.obj('head'),
+  () => skyLight(camera, skyState.value),
+)
 const save = {
   x: start.x,
   z: start.z,
@@ -112,7 +141,13 @@ const save = {
   shieldLv: 0,
   bowLv: 0,
   clock: 300,
+  lights: [] as number[],
+  contract: 0,
+  rangeBest: 0,
+  outfit: 0,
   bestFlight: 0,
+  seals: [] as number[],
+  feathers: 0,
   power: 1,
   towers: [] as number[],
 }
@@ -146,6 +181,24 @@ save.shieldLv = min(2, save.shieldLv)
 if (!Number.isFinite(save.clock) || save.clock < 0) save.clock = 300
 if (!Number.isFinite(save.bestFlight) || save.bestFlight < 0)
   save.bestFlight = 0
+save.seals = marks
+  .filter((o) => Array.isArray(save.seals) && save.seals.includes(o.id))
+  .map((o) => o.id)
+if (!Number.isInteger(save.feathers) || save.feathers < 0 || save.feathers > 9)
+  save.feathers = 0
+const updateShrine = shrine(),
+  feather = featherRun()
+const updateCamp = makeCamp()
+if (![0, 1, 2].includes(save.contract)) save.contract = 0
+save.lights = lamps
+  .filter((o) => Array.isArray(save.lights) && save.lights.includes(o.id))
+  .map((o) => o.id)
+const range = shootingRange()
+if (!Number.isSafeInteger(save.rangeBest) || save.rangeBest < 0)
+  save.rangeBest = 0
+const dress = tailor(player.body, lan.scene)
+if (!Number.isInteger(save.outfit) || !outfits[save.outfit]) save.outfit = 0
+dress(save.outfit)
 const towers = windTowers()
 save.towers = towers
   .filter((o) => Array.isArray(save.towers) && save.towers.includes(o.id))
@@ -242,7 +295,7 @@ function ring(color: number, inner: number, outer: number) {
   return m
 }
 function enemy(x: number, z: number, k: number, id: number) {
-  const hp = [3, 5, 3, 48][k],
+  const hp = [3, 5, 3, 48, 28][k],
     model = monster(k),
     warning = ring(0xff4626, 0.94, 1)
   const e = {
@@ -302,6 +355,88 @@ Object.assign(trainer, {
   alive: true,
 })
 enemies.push(trainer)
+const sentinel = enemy(142, 32, 4, 100)
+enemies.push(sentinel)
+const approach = { x: 142, z: 44, y: ground(142, 44), name: '北坡哨塔' }
+let storm = false,
+  stormX = 0,
+  stormZ = 0
+function sentinelTick(dt: number) {
+  const e = sentinel,
+    d = dist(e),
+    floor = ground(e.x, e.z)
+  e.root.visible = e.sh.visible = d < 88
+  if (!e.root.visible) {
+    e.wind = 0
+    e.warning.visible = false
+    return
+  }
+  e.root.rotation.y = -direction(e)
+  e.sh.position.set(e.x, floor + 0.09, e.z)
+  e.hit = max(0, e.hit - dt)
+  e.body.position.y = 0.12 * sin(3 * t)
+  e.body.rotation.x = -e.hit * 0.36
+  for (const [i, arm] of e.limbs.entries())
+    arm.rotation.z = (i ? 1 : -1) * (0.25 * sin(t * 3) + min(1, e.wind) * 0.95)
+  if (d > 23 || abs(y - floor) > 12) {
+    e.wind = 0
+    e.warning.visible = false
+    e.cool = 1
+    if (d > 36) e.hp = e.total
+    return
+  }
+  const fierce = e.hp <= 14
+  if (e.wind <= 0) {
+    e.cool -= dt
+    if (e.cool > 0) return
+    storm = d > 4.4
+    stormX = storm ? x : e.x
+    stormZ = storm ? z : e.z
+    e.wind = storm ? (fierce ? 0.82 : 1.2) : fierce ? 0.57 : 0.86
+  }
+  const radius = storm ? (fierce ? 3.6 : 2.85) : 4.6
+  e.wind -= dt
+  e.warning.visible = true
+  e.warning.position.set(stormX, ground(stormX, stormZ) + 0.24, stormZ)
+  e.warning.scale.setScalar(radius)
+  e.warning.material.color.set(
+    e.wind < 0.24 ? 0xffdf62 : storm ? 0x6a49ff : 0xff612f,
+  )
+  if (e.wind <= 0) {
+    e.warning.visible = false
+    sound('rock', true)
+    if (hypot(x - stormX, z - stormZ) < radius && y < ground(x, z) + 1.35)
+      hurt(fierce ? 2 : 1)
+    e.cool = fierce ? 0.82 : 1.32
+  }
+}
+let locked: typeof boss | undefined
+const mark = $('#lockMark'),
+  lockBtn = $('#lock')
+const markerPos = new T.Vector3()
+function lockable(e: typeof boss) {
+  return (
+    e.alive &&
+    !bow &&
+    !swim &&
+    !climb &&
+    !grip &&
+    !glide &&
+    dist(e) < (e === boss ? 33 : 16) &&
+    abs(e.root.position.y - y) < 10
+  )
+}
+function toggleLock() {
+  if (locked) {
+    locked = undefined
+    return
+  }
+  const score = (e: typeof boss) =>
+    dist(e) + 5 * (1 - cos(direction(e) - heading))
+  locked = enemies.filter(lockable).sort((a, b) => score(a) - score(b))[0]
+  if (!locked) message('附近没有可锁定的近战目标')
+}
+lockBtn.onclick = toggleLock
 const items = [
   [2.79, 85.1, 0],
   [-2.8, 85.54, 1],
@@ -377,8 +512,17 @@ function atTower() {
   )
 }
 function travelTo(id: number) {
-  const o = towers[id]
-  if (!save.towers.includes(id)) {
+  const o =
+    id === -4
+      ? approach
+      : id === -3
+        ? camp
+        : id === -2
+          ? rangeStart
+          : id === -1
+            ? { ...courtyard, name: '风庭遗迹' }
+            : towers[id]
+  if (id >= 0 && !save.towers.includes(id)) {
     tracking = tracking === id ? -1 : id
     message(tracking < 0 ? '已取消追踪' : '追踪 · ' + o.name + '风塔')
     return
@@ -397,6 +541,9 @@ function travelTo(id: number) {
     return
   }
   cancel()
+  range.stop()
+  locked = undefined
+  resetCounter()
   x = o.x
   z = o.z
   y = o.y
@@ -406,10 +553,93 @@ function travelTo(id: number) {
   energy = 100
   tracking = -1
   store()
-  message('抵达 · ' + o.name + '风塔')
+  if (id === -3) {
+    pitch = 0.31
+    heading = face = -0.28
+  }
+  if (id === -1) {
+    heading = face = 0.18
+    pitch = -0.15
+  }
+  message('抵达 · ' + o.name + (id < 0 ? '' : '风塔'))
   return true
 }
+function altar() {
+  if (air || swim || climb || grip) return
+  return marks.find(
+    (o) => !save.seals.includes(o.id) && dist(o) < 3.15 && abs(y - o.y) < 2.2,
+  )
+}
+function gateReady() {
+  return (
+    save.seals.length === 3 &&
+    dist(shrineGate) < 3.4 &&
+    abs(y - shrineGate.y) < 2.2 &&
+    !air &&
+    !swim &&
+    !climb &&
+    !grip
+  )
+}
+function fly() {
+  cancel()
+  resetCounter()
+  x = shrineGate.x
+  z = 98
+  y = shrineGate.y + 16
+  vy = heading = face = pace = 0
+  pitch = 0.14
+  energy = 100
+  air = glide = true
+  bow = block = false
+  feather.start()
+  message('拾风羽 · 左右转向，集齐 6 枚得奖励', 2)
+}
+function nearCamp() {
+  return !air && !climb && !grip && !swim && dist(camp) < 4
+}
+function wick() {
+  return save.contract === 1 && !air && !climb && !grip
+    ? lamps.find(
+        (o) => !save.lights.includes(o.id) && dist(o) < 3 && abs(y - o.y) < 2,
+      )
+    : undefined
+}
 function collect() {
+  const lamp = wick()
+  if (lamp) {
+    save.lights.push(lamp.id)
+    store()
+    sound('guard')
+    message(
+      save.lights.length === 3
+        ? '松灯已亮 · 回营地交付'
+        : '点亮松灯 ' + save.lights.length + '/3',
+    )
+    return
+  }
+  if (nearCamp()) {
+    panel('camp')
+    return
+  }
+  const seal = altar()
+  if (seal) {
+    save.seals.push(seal.id)
+    gesture = 'PickUp'
+    gestureUntil = t + 0.58
+    sound('guard')
+    store()
+    message(
+      save.seals.length === 3
+        ? '风庭苏醒 · 到石拱下乘风'
+        : seal.name + '风印 · ' + save.seals.length + '/3',
+    )
+    return
+  }
+  if (gateReady()) {
+    if (roll <= 0 && slash <= 0) fly()
+    return
+  }
   const tower = atTower()
   if (nearby < 0 && tower) {
     if (!save.towers.includes(tower.id)) {
@@ -476,14 +706,18 @@ const touched = new Set<number>()
 function cancel() {
   pending = -1
   slash = held = chainUntil = 0
+  riposte = false
   queued = attack = false
 }
 function practice() {
+  locked = undefined
+  range.stop()
   course.stop()
+  feather.stop()
   unlock()
   cancel()
   combatUntil = t + 3
-  counterUntil = -1
+  resetCounter()
   combo = freeze = landing = parry = 0
   lastHit = -2
   x = 0
@@ -514,7 +748,11 @@ $('#trial').onclick = practice
 addEventListener('pointerdown', unlock, { once: true })
 addEventListener('keydown', unlock, { once: true })
 function respawn() {
+  locked = undefined
+  resetCounter()
+  range.stop()
   course.stop()
+  feather.stop()
   cancel()
   x = start.x
   z = start.z
@@ -529,6 +767,28 @@ function respawn() {
   boss.hp = boss.total
   store()
 }
+// Check at input time, before the roll carries the hero outside the damage radius.
+function threat() {
+  return enemies.find(
+    (e) =>
+      e.alive &&
+      e.wind > 0 &&
+      e.wind <= 0.24 &&
+      e.k !== 2 &&
+      !(e === sentinel && storm) &&
+      (e !== boss || hypot(e.targetX - e.x, e.targetZ - e.z) <= 10) &&
+      dist(e) < (e === boss ? 10 : e === sentinel ? 4.6 : 2.9) &&
+      abs(y - ground(e.x, e.z)) < 1.25,
+  )
+}
+let reprise: typeof boss | undefined,
+  slowUntil = -1,
+  riposte = false
+function resetCounter() {
+  reprise = undefined
+  counterUntil = slowUntil = -1
+  riposte = false
+}
 let guardStart = -10,
   counterUntil = -1
 function hurt(n: number, fall = false) {
@@ -539,6 +799,7 @@ function hurt(n: number, fall = false) {
     parry = 0.26
     freeze = 0.115
     kick = 0.072
+    reprise = undefined
     counterUntil = t + 2
     sound('guard')
     message('精准格挡 · 两秒内近战反击 ×2', 1.5)
@@ -573,6 +834,7 @@ const projectiles: {
   life: number
   hostile: boolean
   damage: number
+  round: number
   stuck?: boolean
 }[] = []
 function fire(pos: T.Vector3, to: T.Vector3, hostile: boolean, power = 0) {
@@ -587,6 +849,7 @@ function fire(pos: T.Vector3, to: T.Vector3, hostile: boolean, power = 0) {
     v: hostile
       ? to.clone().sub(pos).normalize().multiplyScalar(16)
       : launch(pos, to, 53 + power * 32),
+    round: range.session,
     life: hostile ? 2 : 1.25 + power * 0.6,
     hostile,
     damage: save.power * (power >= 0.98 ? 2 : 1) + save.bowLv,
@@ -601,7 +864,8 @@ function targetPoint() {
   for (const e of enemies) {
     if (!e.alive || !e.root.visible) continue
     center.copy(e.root.position)
-    center.y += e === boss ? 5.7 : e === trainer ? 1.15 : 0.9
+    center.y +=
+      e === boss ? 5.7 : e === trainer ? 1.15 : e === sentinel ? 1.54 : 0.9
     const along =
       (center.x - eye.x) * aimDirection.x +
       (center.y - eye.y) * aimDirection.y +
@@ -627,6 +891,18 @@ function targetPoint() {
         above < (e === boss ? 3.7 : 1.05)
       )
         aimPoint.y += e === boss ? 2.45 : 0.61
+    }
+  }
+  if (range.active && assist) {
+    const offset = center.copy(range.position).sub(eye)
+    const d = offset.dot(aimDirection)
+    if (
+      d > 0 &&
+      offset.addScaledVector(aimDirection, -d).length() <
+        1.35 + d * (assist === 1 ? 0.035 : 0.09)
+    ) {
+      aimPoint.copy(range.position)
+      best = 0
     }
   }
   sight.classList.toggle('locked', best !== Infinity)
@@ -709,13 +985,15 @@ function hit(e: typeof boss, n: number, point?: T.Vector3, ranged = false) {
   const before = e.hp
   e.hit = heavy ? 0.48 : 0.24
   e.stun = e.hit
-  if (e !== boss) {
+  if (e !== boss && e !== sentinel) {
     e.push = heavy ? 8.8 : 2.65
     e.wind = 0
     e.cool = 0.54
     e.warning.visible = false
   }
   e.hp -= n
+  if (e === sentinel && before > 14 && e.hp <= 14)
+    message('守望者过载 · 加速攻击', 1.4)
   if (e === boss && before > 32 && e.hp <= 32)
     message('外甲已破 · 靠近跳跃攀爬', 2.4)
   if (e === boss && before >= 15 && e.hp < 15)
@@ -729,9 +1007,13 @@ function hit(e: typeof boss, n: number, point?: T.Vector3, ranged = false) {
     return
   }
   save.dead.push(e.id)
-  save.ore += e === boss ? 5 : 1
+  save.ore += e === boss ? 5 : e === sentinel ? 4 : 1
   save.food++
   store()
+  if (e === sentinel) {
+    message('击破苍风守望者 · 星矿 +4 · 风果 +1', 4)
+    return
+  }
   if (e === boss) {
     if (grip) inv = 1.5
     grip = false
@@ -757,10 +1039,19 @@ function strike() {
   const target = candidates.find(
     (e) => dist(e) < (e === boss ? 7 : 3.8) && cos(direction(e) - face) > 0.36,
   )
-  if (target) face = direction(target)
+  riposte = !!(
+    reprise?.alive &&
+    t < counterUntil &&
+    !air &&
+    !grip &&
+    dist(reprise) < (reprise === boss ? 10 : 5.3)
+  )
+  if (riposte) face = direction(reprise!)
+  else if (target) face = direction(target)
   const rush = magNow > 0.86 && !target && chainUntil < t
-  move =
-    air && !grip
+  move = riposte
+    ? 4
+    : air && !grip
       ? 5
       : held > 0.38 && energy >= 22 && !grip
         ? 3
@@ -825,7 +1116,13 @@ function resolveBlade(dt: number, progress: number) {
       )
       if (counter) {
         counterUntil = -1
-        message('回击 · 双倍伤害', 0.7)
+        message(riposte ? '风返 · 双倍突刺' : '回击 · 双倍伤害', 0.95)
+        if (riposte) {
+          freeze = 0.125
+          kick = 0.105
+          intensity = 1.65
+        }
+        reprise = undefined
       }
       if (core && e.alive) message('晶核重击', 0.45)
     }
@@ -885,6 +1182,15 @@ function dodge() {
       ((quarter % 4) + 4) % 4
     ]
     evadeAngle = face + (quarter * PI) / 2
+    const near = threat()
+    if (near && !bow && reaction <= 0) {
+      reprise = near
+      slowUntil = t + 0.29
+      counterUntil = t + 1.66
+      combatUntil = t + 3
+      sound('guard')
+      message('瞬避 · 轻点攻击追击', 1.25)
+    }
     roll = 0.36
     energy -= 12
     inv = 0.42
@@ -893,7 +1199,22 @@ function dodge() {
 }
 function action(id: string, on: boolean) {
   if (dialog.open) return
-  if (id === 'sprint') sprinting = on
+  if (id === 'sprint') {
+    sprinting = on && !glide
+    if (on && glide) {
+      if (course.active || feather.active)
+        message('挑战中保持标准滑翔速度', 0.75)
+      else if (t < gustReady) message('风翼正在恢复', 0.65)
+      else if (energy < 18) message('体力不足', 0.65)
+      else {
+        gustUntil = t + 1.05
+        gustReady = t + 3.5
+        energy -= 18
+        vy = max(vy, 3.6)
+        sound('cut', true)
+      }
+    }
+  }
   if (id === 'attack' && bow) {
     if (on) {
       if (
@@ -923,7 +1244,7 @@ function action(id: string, on: boolean) {
     attack = on
     if (on) {
       held = 0
-      if (slash > 0) queued = true
+      if (slash > 0 || (roll > 0 && t < counterUntil)) queued = true
       else strike()
     }
   }
@@ -1014,6 +1335,7 @@ addEventListener('keydown', (e) => {
     e.preventDefault()
     action(keys[e.code], true)
   }
+  if (e.code === 'KeyL') toggleLock()
   if (e.code === 'KeyM') panel('map')
   if (e.code === 'KeyB') panel('bag')
   if (e.code === 'Escape') panel('pause')
@@ -1073,6 +1395,8 @@ screen.onwheel = (e) => (zoom = clamp(zoom + e.deltaY * 0.006, 4, 11))
 document.oncontextmenu = (e) => e.preventDefault()
 function simulate(dt: number) {
   save.clock = (save.clock + dt) % 720
+  if (!glide || course.active || feather.active) gustUntil = -1
+  const gust = clamp((gustUntil - t) / 1.05)
   const key = (a: string) => Number(down.has(a))
   heading += dt * 2.1 * (key('ArrowRight') - key('ArrowLeft'))
   pitch = clamp(pitch + dt * (key('ArrowDown') - key('ArrowUp')), -0.46, 1.21)
@@ -1099,13 +1423,21 @@ function simulate(dt: number) {
     roll <= 0 &&
     slash <= 0
   if (sprint) energy -= dt * 13
-  const orbit = bow ? 0 : clamp((8 - dist(trainer)) / 3)
-  const dir = course.active
-    ? clamp(a, -1, 1) * 0.85
-    : input > 0.02
-      ? heading - 1.24 * orbit + Math.atan2(a, b)
-      : face
-  if (mag > 0.05 && slash <= 0 && roll <= 0)
+  if (locked && !lockable(locked)) locked = undefined
+  if (locked) {
+    const delta = direction(locked) - heading
+    heading += Math.atan2(sin(delta), cos(delta)) * (1 - Math.exp(-dt * 12))
+    if (slash <= 0 && roll <= 0) face = direction(locked)
+    combatUntil = t + 0.45
+  }
+  const orbit = bow || locked ? 0 : clamp((8 - dist(trainer)) / 3)
+  const dir =
+    course.active || feather.active
+      ? clamp(a, -1, 1) * 0.85
+      : input > 0.02
+        ? heading - 1.24 * orbit + Math.atan2(a, b)
+        : face
+  if (!locked && mag > 0.05 && slash <= 0 && roll <= 0)
     face +=
       Math.atan2(sin(dir - face), cos(dir - face)) * (1 - Math.exp(-dt * 18))
   if (raiseBow || block)
@@ -1139,13 +1471,20 @@ function simulate(dt: number) {
   } else {
     const speed =
       roll > 0
-        ? 14
+        ? (t < counterUntil && reprise ? 4.2 : 14) *
+          (0.42 + 0.91 * sin((PI * roll) / 0.36))
         : slash > 0 && !air
           ? 1 - slash / moves[move].length < 0.43
-            ? moves[move].reach / (0.43 * moves[move].length)
+            ? riposte && reprise
+              ? clamp(dist(reprise) - (reprise === boss ? 4.65 : 1.36), 0, 3) *
+                14
+              : (moves[move].reach *
+                  (1 -
+                    cos((2 * PI * (1 - slash / moves[move].length)) / 0.43))) /
+                (0.43 * moves[move].length)
             : 0
           : glide
-            ? 13.5
+            ? 13.5 + 15 * sin(PI * gust)
             : mag *
               (swim
                 ? 3.9
@@ -1156,15 +1495,16 @@ function simulate(dt: number) {
                     : mag < 0.35
                       ? 5.2
                       : 7.7)
-    const angle = course.active
-      ? dir
-      : roll > 0
-        ? evadeAngle
-        : slash > 0
-          ? face
-          : glide && mag < 0.05
-            ? heading
-            : dir
+    const angle =
+      course.active || feather.active
+        ? dir
+        : roll > 0
+          ? evadeAngle
+          : slash > 0
+            ? face
+            : glide && mag < 0.05
+              ? heading
+              : dir
     let dx = sin(angle) * speed * dt,
       dz = -cos(angle) * speed * dt
     const h = ground(x, z),
@@ -1209,10 +1549,11 @@ function simulate(dt: number) {
     } else if (climb) y = floor
     else {
       if (glide) {
-        energy -= dt * 5
+        energy -= dt * (save.feathers >= 6 ? 4 : 5)
         vy = max(-1.52, vy - dt * 14)
         if (
           !course.active &&
+          !feather.active &&
           towers.some(
             (o) => save.towers.includes(o.id) && dist(o) < 7 && y < o.y + 20,
           )
@@ -1261,6 +1602,10 @@ function simulate(dt: number) {
             cool: 1.6,
           })
       }
+      continue
+    }
+    if (e === sentinel) {
+      sentinelTick(dt)
       continue
     }
     if (e.push > 0.05) {
@@ -1325,6 +1670,7 @@ function simulate(dt: number) {
     if (e.wind > 0) {
       e.wind -= dt
       if (!ranged) {
+        e.warning.material.color.set(e.wind <= 0.24 ? 0xffe396 : 0xff4626)
         e.warning.visible = true
         e.warning.position.set(e.x, floor + 0.25, e.z)
         e.warning.scale.setScalar(isBoss ? 10 : 2.9)
@@ -1387,7 +1733,13 @@ function simulate(dt: number) {
           if (!e.alive || !e.root.visible) continue
           const bossShot = e === boss
           center.copy(e.root.position)
-          center.y += bossShot ? 5.7 : e === trainer ? 1.15 : 0.87
+          center.y += bossShot
+            ? 5.7
+            : e === trainer
+              ? 1.15
+              : e === sentinel
+                ? 1.54
+                : 0.87
           sweep.closestPointToPoint(center, true, contact)
           const d = before.distanceToSquared(contact)
           if (
@@ -1401,9 +1753,14 @@ function simulate(dt: number) {
             ? e.hp <= 32 && contact.y > center.y + 1.3
             : contact.y > center.y + 0.37
         }
-        if (nearest) {
+        const points = range.cross(before, v, p.round)
+        if (points) {
+          p.life = 0
+          sound('guard')
+          message(points === 3 ? '正中靶心 · +3' : '命中 · +1', 0.55)
+        } else if (nearest) {
           hit(nearest, p.damage * (weak ? 2 : 1), v, true)
-          if (weak) message('弱点命中', 0.65)
+          if (weak && nearest.alive) message('弱点命中', 0.65)
           p.life = 0
         } else if (v.y <= ground(v.x, v.z)) {
           v.y = ground(v.x, v.z) - 0.05
@@ -1431,6 +1788,48 @@ function simulate(dt: number) {
     o.halo.position.y = o.y + 0.4 + ((t * 2) % 4)
     ;(o.orb.material as T.MeshBasicMaterial).color.set(
       o.halo.visible ? 0x51ffef : 0xffcc64,
+    )
+  }
+  $('#dodge').classList.toggle(
+    'timing',
+    roll <= 0 && !bow && !air && energy >= 12 && !!threat(),
+  )
+  $('#attack').classList.toggle('timing', t < counterUntil && !bow)
+  if (range.active && (dist(rangeStart) > 6 || !save.hp)) {
+    range.stop()
+    message('离开射位 · 训练结束')
+  } else if (range.tick(dt)) {
+    const reward = range.score >= 8 && save.rangeBest < 8
+    if (reward) save.ore += 2
+    save.rangeBest = max(range.score, save.rangeBest)
+    store()
+    message(
+      '靶场成绩 ' +
+        range.score +
+        ' 分 · 最佳 ' +
+        save.rangeBest +
+        (reward ? ' · 星矿 +2' : ''),
+      4,
+    )
+  }
+  updateCamp(x, z, t, save.lights)
+  updateShrine(t, x, z, save.seals)
+  const outcome = feather.tick(dt, x, y, z, glide && save.hp > 0)
+  if (outcome === 'score') sound('guard')
+  if (outcome === 'abort') message('拾风羽中止 · 可从地图重新出发')
+  if (outcome === 'finish') {
+    const reward = save.feathers < 6 && feather.score >= 6
+    save.feathers = max(save.feathers, feather.score)
+    if (reward) save.ore += 3
+    store()
+    message(
+      '风羽 ' +
+        feather.score +
+        '/9' +
+        (reward
+          ? ' · 星矿 +3，滑翔消耗降低 20%'
+          : ' · 最佳 ' + save.feathers + '/9'),
+      4,
     )
   }
   const result = course.tick(dt, x, y, z, glide && save.hp > 0)
@@ -1557,6 +1956,7 @@ function animate(mag: number, dt: number, sprint: boolean, raiseBow: boolean) {
   shield.visible = sword.visible = !stow && !aiming && !climb && !glide && !swim
   gear!.bow.visible = aiming
   gear!.wings.visible = glide
+  streams(glide ? sin(PI * clamp((gustUntil - t) / 1.05)) : 0)
   const shotAge = t - released
   const draw = attack ? clamp(held / 0.8) : pending >= 0 ? pending : 0
   const string =
@@ -1589,10 +1989,17 @@ function animate(mag: number, dt: number, sprint: boolean, raiseBow: boolean) {
   const fov =
     (innerWidth < innerHeight ? 74 : 56) -
     aimBlend * (9 + draw * 6) -
-    1.65 * intensity * clamp(1 - age / 0.18) ** 2
+    (slowUntil > t ? 5 * sin(PI * clamp((slowUntil - t) / 0.29)) : 0) -
+    1.65 * intensity * clamp(1 - age / 0.18) ** 2 +
+    (glide ? 8 * sin(PI * clamp((gustUntil - t) / 1.05)) : 0)
   if (abs(camera.fov - fov) > 0.01) {
     camera.fov = fov
     camera.updateProjectionMatrix()
+  }
+  if (slash > 0 && touched.size && age < 0.21) {
+    const recoil = sin(PI * clamp(age / 0.21)) * intensity
+    player.obj('chest').rotateX(-0.09 * recoil)
+    player.obj('upperarmr').rotateZ(0.13 * recoil)
   }
   sword.rotation.z =
     idleZ -
@@ -1607,10 +2014,15 @@ function animate(mag: number, dt: number, sprint: boolean, raiseBow: boolean) {
   sh.visible = !swim
   sh.position.set(x, ground(x, z) + 0.085, z)
   const combat = boss.alive && dist(boss) < 19
+  const vista =
+    !aiming && !air && !climb && !swim ? clamp((9 - dist(courtyard)) / 5) : 0
   const focus =
-    y + (aiming ? 1.52 : glide ? 1.82 : combat && !grip ? 3.25 : 1.41)
+    y +
+    (!aiming && sentinel.alive && dist(sentinel) < 18 ? 0.55 : 0) +
+    vista * 1.02 +
+    (aiming ? 1.52 : glide ? 1.82 : combat && !grip ? 3.25 : 1.41)
   const length = T.MathUtils.lerp(
-    zoom * (glide ? 1.39 : combat && !grip ? 1.96 : 1),
+    (zoom + vista * 2.5) * (glide ? 1.39 : combat && !grip ? 1.96 : 1),
     2.72,
     aimBlend,
   )
@@ -1625,7 +2037,8 @@ function animate(mag: number, dt: number, sprint: boolean, raiseBow: boolean) {
     }
     return length
   }
-  let yaw = heading,
+  let yaw =
+      heading - (locked ? 0.56 + 0.27 * clamp((7 - dist(locked)) / 5) : 0),
     tilt = pitch,
     reach = clear(yaw, tilt)
   if (reach < min(3.3, length) || (climbView && reach < 4.3)) {
@@ -1651,7 +2064,7 @@ function animate(mag: number, dt: number, sprint: boolean, raiseBow: boolean) {
   camera.translateX(kick * sin(t * 131))
   camera.translateY(kick * cos(t * 89))
   camera.translateZ(-kick * 1.8)
-  if (!course.active && dist(trainer) < 8 && !bow) {
+  if (!locked && !course.active && dist(trainer) < 8 && !bow) {
     const amount = clamp((8 - dist(trainer)) / 3),
       a = yaw - 1.24 * amount
     camera.position.set(
@@ -1673,6 +2086,17 @@ function animate(mag: number, dt: number, sprint: boolean, raiseBow: boolean) {
     if (camera.position.y < ground(camera.position.x, camera.position.z) + 0.18)
       camera.translateX(-offset)
     else camera.rotateY(Math.atan2(offset, 11))
+  }
+  mark.hidden = !locked
+  if (locked) {
+    camera.updateMatrixWorld()
+    markerPos.copy(locked.root.position)
+    markerPos.y += locked === boss ? 6 : 1.65
+    markerPos.project(camera)
+    mark.hidden =
+      abs(markerPos.z) > 1 || abs(markerPos.x) > 1 || abs(markerPos.y) > 1
+    mark.style.left = (markerPos.x + 1) * 50 + '%'
+    mark.style.top = (1 - markerPos.y) * 50 + '%'
   }
   sight.hidden = !aiming
   if (aiming) {
@@ -1772,6 +2196,24 @@ function drawMap(el: HTMLCanvasElement, full = false) {
       c.font = 'bold 21px sans-serif'
       c.fillText(o.name, o.x + 14, o.z - 10)
     }
+  }
+  if (full) {
+    marker(142, 65, '#70e7fc', 8)
+    c.fillStyle = 'white'
+    c.font = 'bold 20px sans-serif'
+    c.fillText('松灯', 154, 74)
+    marker(22, 105, '#ff9753', 9)
+    c.fillStyle = 'white'
+    c.font = 'bold 21px sans-serif'
+    c.fillText('风庭', 36, 125)
+  } else {
+    marker(camp.x, camp.z, '#f1b85a', 4.8)
+    if (save.contract === 1)
+      for (const o of lamps)
+        if (!save.lights.includes(o.id)) marker(o.x, o.z, '#62f1ff', 4)
+    for (const o of marks)
+      if (!save.seals.includes(o.id)) marker(o.x, o.z, '#ff9e44', 4)
+    if (save.seals.length === 3) marker(22, 100, '#47ffeb', 5)
   }
   c.translate(x, z)
   c.rotate(heading)
@@ -1880,7 +2322,35 @@ function panel(mode: string) {
       )
     }
     button('返回行囊', () => panel('bag'))
+  } else if (mode === 'wardrobe') {
+    $('h2').textContent = '旅人衣橱'
+    content.textContent =
+      '当前穿着 · ' + outfits[save.outfit][0] + '　选择配色后可用实景拍照查看'
+    outfits.forEach(([name, base, trim, scarf], id) => {
+      const b = document.createElement('button')
+      b.className = 'swatch'
+      b.style.background =
+        'linear-gradient(115deg,' +
+        base +
+        ' 25%,' +
+        trim +
+        ' 26% 44%,' +
+        scarf +
+        ' 45% 60%,#152b37 61%)'
+      b.textContent = name
+      b.setAttribute('aria-pressed', String(id === save.outfit))
+      b.onclick = () => {
+        dress(id)
+        save.outfit = id
+        store()
+        panel('wardrobe')
+      }
+      footer.append(b)
+    })
+    button('实景拍照', photo.start)
+    button('返回行囊', () => panel('bag'))
   } else if (mode === 'bag') {
+    button('旅人衣橱', () => panel('wardrobe'))
     content.innerHTML =
       '岚 · 流沙旅人<br>树枝棍 · 木盾 · 长弓<br>攻击力 ' +
       save.power +
@@ -1937,7 +2407,112 @@ function panel(mode: string) {
           travelTo(o.id)
         },
       )
+    if (sentinel.alive) button('苍风守望者', () => panel('sentinel'))
+    button('松灯营地', () => {
+      close()
+      travelTo(-3)
+    })
+    button('松林靶场', () => panel('range'))
+    button('风庭遗迹', () => panel('shrine'))
     button('逐风挑战', () => panel('race'))
+  } else if (mode === 'sentinel') {
+    $('h2').textContent = '北坡 · 苍风守望者'
+    content.innerHTML =
+      '紫圈会在蓄力结束时击中地面。跑出范围，或起跳避开。<br>靠近后注意环形横扫，半血后它会过载加速。<br>讨伐奖励　星矿 ×4 · 风果 ×1'
+    button('前往北坡', () => {
+      close()
+      if (travelTo(-4)) pitch = 0.175
+    })
+    button('返回地图', () => panel('map'))
+  } else if (mode === 'camp') {
+    $('h2').textContent = '松灯营地 · 守夜人的信'
+    content.innerHTML = [
+      '“夜里雾重，回家的孩子看不清小路。请替我点亮营地周围的三盏灯。”<br>报酬　星矿 ×3 · 果酱 ×1',
+      '寻着小地图的蓝色标记走近灯柱，按 ＋ 点亮。<br>已点亮 ' +
+        save.lights.length +
+        ' / 3',
+      '“从山口就能看见这三点灯火。谢谢你，旅人。”<br>委托已完成',
+    ][save.contract]
+    if (save.contract === 0)
+      button('接受委托', () => {
+        save.contract = 1
+        store()
+        close()
+        message('松灯引路 · 寻找蓝色标记')
+      })
+    if (save.contract === 1 && save.lights.length === 3)
+      button('领取报酬', () => {
+        save.contract = 2
+        save.ore += 3
+        save.meals++
+        store()
+        close()
+        message('星矿 +3 · 果酱 +1')
+      })
+    button('围炉休息', () => {
+      close()
+      if (enemies.some((e) => e.alive && dist(e) < 12)) {
+        message('附近有敌人')
+        return
+      }
+      save.clock = 630
+      save.hp = 5
+      energy = 100
+      store()
+      message('夜幕降临 · 生命与体力已恢复')
+    })
+    button('旅人工坊', () => panel('workshop'))
+  } else if (mode === 'range') {
+    $('h2').textContent = '松林靶场'
+    content.innerHTML =
+      '20 秒内射击横移箭靶。金心 3 分，外圈 1 分。满弓箭速更快，试着提前瞄准。<br>离开射位 6 米会中止。首次达到 8 分奖励星矿 ×2。<br>最佳 ' +
+      save.rangeBest +
+      ' 分'
+    if (range.active)
+      button('结束训练', () => {
+        range.stop()
+        close()
+      })
+    else
+      button('开始射靶', () => {
+        close()
+        if (!travelTo(-2)) return
+        pitch = -0.025
+        bow = true
+        bowReady = t + 21
+        nextShot = t
+        pace = 0
+        range.start()
+        message('松林靶场 · 瞄准金心', 1)
+      })
+    button('返回地图', () => panel('map'))
+  } else if (mode === 'shrine') {
+    $('h2').textContent = '风庭遗迹 · 拾风羽'
+    content.innerHTML =
+      '靠近小地图上的橙色风印，按 ＋ 点亮。三枚齐聚后，从石拱下乘风。<br>' +
+      marks
+        .map((o) => (save.seals.includes(o.id) ? '◆ ' : '◇ ') + o.name)
+        .join('　') +
+      '<br>滑翔时左右调整方向，穿过至少 6 个金环，首次达成奖励星矿 ×3，永久降低 20% 滑翔消耗。<br>最高纪录　' +
+      save.feathers +
+      '/9'
+    if (feather.active)
+      button('结束拾风羽', () => {
+        feather.stop()
+        close()
+      })
+    else {
+      button('前往风庭', () => {
+        close()
+        travelTo(-1)
+      })
+      if (save.seals.length === 3)
+        button('挑战拾风羽', () => {
+          close()
+          if (travelTo(-1)) fly()
+        })
+    }
+    button('返回地图', () => panel('map'))
   } else if (mode === 'race') {
     $('h2').textContent = '逐风 · 高地航线'
     content.innerHTML =
@@ -1975,7 +2550,8 @@ function panel(mode: string) {
     })
   } else {
     content.innerHTML =
-      '轻点三连击，长按旋击。跑动自动收起装备，按住冲刺加速。<br>切弓后轻点快射，按住拖动瞄准，松开发射。闪避取消拉弓。<br>迎坡攀岩，空中再跳展翼，破甲后近身跳上巨兽。<br>WASD 移动，空格跳跃，J 攻击，K 格挡，Shift 闪避。<br>R 冲刺，Q 换武器，E 拾取，B 背包，M 地图。'
+      '金圈亮起时闪避，点攻击追击。轻点三连击，长按旋击。跑动自动收起装备，按住冲刺加速。<br>切弓后轻点快射，按住拖动瞄准，松开发射。闪避取消拉弓。<br>迎坡攀岩，空中再跳展翼，破甲后近身跳上巨兽。<br>WASD 移动，空格跳跃，J 攻击，K 格挡，Shift 闪避。<br>L 锁定，R 冲刺，Q 换武器，E 拾取，B 背包，M 地图。'
+    button('实景拍照', photo.start)
     button('休息到清晨', () => rest(7))
     button('休息到夜晚', () => rest(21))
     function rest(hour: number) {
@@ -2010,9 +2586,26 @@ function panel(mode: string) {
       worldDetail(detail)
       resize()
       label()
+      qualityButton.title = '角色精度会在重新载入时更新'
+      const note =
+        document.getElementById('lodNote') || document.createElement('div')
+      note.id = 'lodNote'
+      note.textContent =
+        (quality === 0) === !!lan.scene.userData.studio
+          ? '角色精度将在下次载入时更新'
+          : ''
+      content.append(note)
     }
     label()
     footer.append(qualityButton)
+    button(battery ? '帧率 · 省电 30' : '帧率 · 自动', () => {
+      battery = !battery
+      try {
+        localStorage.setItem('wilds.battery', battery ? '1' : '0')
+      } catch {}
+      last = sampleTime = frames = lowWindows = highWindows = 0
+      panel('pause')
+    })
     const assistButton = document.createElement('button')
     const labelAssist = () =>
       (assistButton.textContent = '辅助瞄准 · ' + assistNames[assist])
@@ -2027,7 +2620,9 @@ function panel(mode: string) {
     footer.append(assistButton)
     content.append(
       document.createElement('br'),
-      '0.9.3　' +
+      '0.18.0　' +
+        (lan.scene.userData.studio ? '精细角色' : '轻量角色') +
+        '　' +
         textureMode +
         '　' +
         lastRate +
@@ -2093,82 +2688,141 @@ function hud() {
   $('#stamina i').style.width = energy + '%'
   $('#stamina i').style.backgroundColor = energy < 22 ? '#ff8753' : ''
   const tower = atTower()
-  $('#take').hidden = nearby < 0 && !tower
+  const lamp = wick(),
+    atCamp = nearCamp()
+  const seal = altar(),
+    gate = gateReady()
+  $('#take').hidden = !lamp && !atCamp && nearby < 0 && !tower && !seal && !gate
 
   const icon = (id: string, name: string) =>
     $('#' + id + ' use').setAttribute('href', '#' + name)
   icon('attack', bow ? 'bow' : 'blade')
   icon('switch', bow ? 'blade' : 'bow')
   icon('jumpBtn', air ? 'wing' : 'jump')
-  const target = enemies
-    .filter((e) => e.alive && dist(e) < (e === boss ? 43 : 12))
-    .sort((a, b) => dist(a) - dist(b))[0]
+  lockBtn.hidden = !locked && !enemies.some(lockable)
+  lockBtn.textContent = locked ? '解锁' : '锁定'
+  lockBtn.setAttribute('aria-pressed', String(!!locked))
+  const target =
+    locked ||
+    enemies
+      .filter(
+        (e) =>
+          e.alive && dist(e) < (e === boss ? 43 : e === sentinel ? 23 : 12),
+      )
+      .sort((a, b) => dist(a) - dist(b))[0]
   $('#place').hidden = !!target
   $('#enemy').hidden = !target
   if (target) {
     $('#enemy span').textContent =
       (target === trainer
         ? '暮刃 · 对练'
-        : ['青团兽', '赤牙兽', '暮翼兽', ePhase()][target.k]) +
-      (target.wind > 0 ? ' · 危险' : '')
+        : [
+            '青团兽',
+            '赤牙兽',
+            '暮翼兽',
+            ePhase(),
+            sentinel.hp <= 14 ? '苍风守望者 · 过载' : '苍风守望者',
+          ][target.k]) + (target.wind > 0 ? ' · 危险' : '')
     $('#enemy i').style.width = (target.hp / target.total) * 100 + '%'
   }
   const [name, en] =
-    y > 67
-      ? ['霜冠山巅', 'FROST PEAK']
-      : z < -150
-        ? ['赤沙峡谷', 'SUNDERED PASS']
-        : x < -30 && z < 80
-          ? ['镜湖湿地', 'MIRROR LAKE']
-          : z > 79 && abs(x) < 60
-            ? ['风起高地', 'WINDRISE HEIGHTS']
-            : x > 65
-              ? ['琥珀山林', 'AMBER WOODS']
-              : ['长风草原', 'GALE MEADOWS']
+    dist(courtyard) < 17
+      ? ['风庭遗迹', 'COURT OF WINDS']
+      : y > 67
+        ? ['霜冠山巅', 'FROST PEAK']
+        : z < -150
+          ? ['赤沙峡谷', 'SUNDERED PASS']
+          : x < -30 && z < 80
+            ? ['镜湖湿地', 'MIRROR LAKE']
+            : z > 79 && abs(x) < 60
+              ? ['风起高地', 'WINDRISE HEIGHTS']
+              : x > 65
+                ? ['琥珀山林', 'AMBER WOODS']
+                : ['长风草原', 'GALE MEADOWS']
   if (name !== region) {
     $('#place span').textContent = region = name
     $('#place small').textContent = en
   }
   $('#skyClock').textContent = forecast(save.clock)
-  $('#quest span').textContent = course.active
-    ? course.label()
-    : tracking >= 0
-      ? towers[tracking].name +
-        '风塔 · ' +
-        Math.round(dist(towers[tracking])) +
-        ' m'
-      : boss.alive
-        ? '讨伐岩脊巨兽　' + Math.round(dist(boss)) + ' m'
-        : '巨兽已击败 · 自由探索'
+  const next = marks.find((o) => !save.seals.includes(o.id)) || shrineGate
+  $('#quest span').textContent = range.active
+    ? range.label()
+    : feather.active
+      ? feather.label()
+      : course.active
+        ? course.label()
+        : save.contract === 1 && dist(camp) < 45
+          ? save.lights.length === 3
+            ? '松灯引路 · 回营交付'
+            : '松灯引路 · ' + save.lights.length + '/3'
+          : dist(courtyard) < 21
+            ? (save.seals.length === 3
+                ? '石拱 · 拾风羽'
+                : '风印 ' +
+                  save.seals.length +
+                  '/3 · ' +
+                  ('name' in next ? next.name : '')) +
+              '　' +
+              Math.round(dist(next)) +
+              ' m'
+            : tracking >= 0
+              ? towers[tracking].name +
+                '风塔 · ' +
+                Math.round(dist(towers[tracking])) +
+                ' m'
+              : boss.alive
+                ? '讨伐岩脊巨兽　' + Math.round(dist(boss)) + ' m'
+                : '巨兽已击败 · 自由探索'
   $('#hits').hidden = t - lastHit > 0.96
   $('#trial span').textContent = dist(trainer) < 10 ? '重试' : '对练'
   if (t > notice) $('#notice').textContent = ''
-  $('#hint').textContent =
-    nearby >= 0
-      ? '＋ 拾取' + (pickups[nearby].type ? '风果' : '宝箱')
-      : tower
-        ? save.towers.includes(tower.id)
-          ? '＋ 乘风升空'
-          : '＋ 点亮' + tower.name + '风塔'
-        : grip
-          ? '攻击晶核 · 闪避松手'
-          : climb
-            ? '攀爬中 · 闪避松手'
-            : swim
-              ? '游泳中'
-              : glide
-                ? '再次跳跃收翼'
-                : air
-                  ? '再跳一次展开风翼'
-                  : dist(boss) < 6.7 && boss.alive
-                    ? boss.hp <= 32
-                      ? energy > 10
-                        ? '跳跃攀上巨兽'
-                        : '恢复体力后攀爬'
-                      : '击碎外甲 · 解锁攀爬'
-                    : t < 15 && dist(start) < 13
-                      ? '向前跃下 · 再跳一次展开风翼'
-                      : ''
+  $('#hint').textContent = lamp
+    ? '＋ 点亮松灯'
+    : atCamp
+      ? '＋ 营地篝火'
+      : seal
+        ? '＋ 点亮' + seal.name + '风印'
+        : gate
+          ? '＋ 挑战拾风羽'
+          : nearby >= 0
+            ? '＋ 拾取' + (pickups[nearby].type ? '风果' : '宝箱')
+            : tower
+              ? save.towers.includes(tower.id)
+                ? '＋ 乘风升空'
+                : '＋ 点亮' + tower.name + '风塔'
+              : grip
+                ? '攻击晶核 · 闪避松手'
+                : climb
+                  ? '攀爬中 · 闪避松手'
+                  : swim
+                    ? '游泳中'
+                    : glide
+                      ? '再次跳跃收翼'
+                      : air
+                        ? '再跳一次展开风翼'
+                        : dist(boss) < 6.7 && boss.alive
+                          ? boss.hp <= 32
+                            ? energy > 10
+                              ? '跳跃攀上巨兽'
+                              : '恢复体力后攀爬'
+                            : '击碎外甲 · 解锁攀爬'
+                          : t < 15 && dist(start) < 13
+                            ? '向前跃下 · 再跳一次展开风翼'
+                            : ''
+  const freeFlight = glide && !course.active && !feather.active
+  $('#sprint').classList.toggle(
+    'gust',
+    freeFlight && t >= gustReady && energy >= 18,
+  )
+  $('#sprint').setAttribute('aria-label', freeFlight ? '风翼冲刺' : '冲刺')
+  if (freeFlight)
+    $('#hint').textContent =
+      '再次跳跃收翼 · ' +
+      (t < gustUntil
+        ? '乘风冲刺'
+        : t < gustReady
+          ? '恢复 ' + (gustReady - t).toFixed(1) + ' s'
+          : '双箭头冲刺')
   if (!sight.hidden)
     $('#hint').textContent = attack
       ? held >= 0.8
@@ -2184,11 +2838,14 @@ let sampleTime = 0,
   highWindows = 0
 function frame(now: number) {
   requestAnimationFrame(frame)
-  if (now - last < 14) return
+  if (now - last < (battery ? 30 : 14)) return
   const wall = last ? (now - last) / 1000 : 1 / 60
   let dt = min(0.083, wall)
   last = now
-  if (dialog.open) return
+  if (dialog.open) {
+    photo.render()
+    return
+  }
   sampleTime += wall
   const elapsed = dt
   while (dt > 0 && !dialog.open) {
@@ -2196,8 +2853,9 @@ function frame(now: number) {
     if (freeze > 0) {
       freeze -= sub
     } else {
-      t += sub
-      simulate(sub)
+      const step = t < slowUntil ? sub * 0.38 : sub
+      t += step
+      simulate(step)
     }
     dt -= sub
   }
@@ -2218,13 +2876,16 @@ function frame(now: number) {
     frames % (detail ? 2 : 3) === 0 ||
     frames === 1
   weather(save.clock, x, y, z, elapsed)
+  skyLight(camera, skyState.value)
   renderer.render(scene, camera)
   if (!frames) document.getElementById('loading')?.remove()
   frames++
   if (sampleTime > 3) {
     const fps = frames / sampleTime,
+      under = battery ? 24 : 32,
+      healthy = battery ? 28 : 54,
       next = clamp(
-        resolution + (fps < 32 ? -0.12 : fps > 54 ? 0.035 : 0),
+        resolution + (fps < under ? -0.12 : fps > healthy ? 0.035 : 0),
         0.6,
         1,
       )
@@ -2233,8 +2894,8 @@ function frame(now: number) {
       resolution = next
       resize()
     }
-    lowWindows = fps < 32 ? lowWindows + 1 : 0
-    highWindows = fps > 54 && resolution > 0.88 ? highWindows + 1 : 0
+    lowWindows = fps < under ? lowWindows + 1 : 0
+    highWindows = fps > healthy && resolution > 0.88 ? highWindows + 1 : 0
     if (
       (lowWindows >= 2 && detail > 0) ||
       (highWindows >= 4 && detail < quality)
