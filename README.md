@@ -1,4 +1,4 @@
-# 风境 · Wilds V0.6.0
+# 风境 · Wilds V0.7.0
 
 [正式站](https://wystc1397.github.io/wilds/) · [构建与部署](https://github.com/wystc1397/wilds/actions/workflows/pages.yml)
 
@@ -52,7 +52,7 @@
 - `npm run blender:check` 将 Knight 骨架导入 Blender，在临时目录导出无材质 GLB，再用 Three.js 播放动画并检查骨骼旋转。此检查不验证贴图。
 - `npm run blender:export -- ~/Desktop/Lan.blend ~/Desktop/Lan.glb` 导出场景，包含材质、蒙皮与动画，排除相机和灯光。请使用已存在的输出目录和新文件名。导出不会自动替换游戏角色。
 
-### 重建 V0.6.0 模型
+### 重建 V0.7.0 模型
 
 在仓库根目录运行 `blender -b --factory-startup --python-exit-code 1 -P scripts/lan_assets.py`。使用 Blender 5.3.0 验证。命令会重新生成 `art.local/Lan051-generated.blend` 和 `public/rig/Lan051.glb`，手工修改前请另存工程。常规游戏构建直接使用已导出的 GLB。
 
@@ -64,5 +64,8 @@ Three.js 渲染。lan.ts 和 lanFace.ts 装配 Blender 网格并生成表情，l
 
 在 main 开发。推送至 main 后 GitHub Actions 执行检查、构建和打包，同步 dist 到 gh-pages 根目录并核对首页资源。旧地址 /wilds/preview/v0.4.2/ 跳转到 /wilds/。
 
-## V0.6.0 · 风塔
+## V0.7.0 · 风塔
 点击地图下方的风塔名称追踪，在紫色塔门下按 ＋ 或 E 点亮，再按一次升空。已点亮的风塔变为青色，可在安全地面从地图传送。进度沿用原存档。
+
+## V0.7.0 · 旅人工坊
+打开行囊进入工坊。两颗风果可熬成果酱，使用后回满生命和体力。宝箱和野外敌人提供星矿，木盾和长弓可各强化两次，分别降低格挡消耗和提升箭伤。受击前 0.2 秒按下格挡，成功后两秒内首次近战命中造成双倍伤害。

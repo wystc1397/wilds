@@ -91,6 +91,10 @@ const save = {
   food: 2,
   opened: [] as number[],
   dead: [] as number[],
+  ore: 0,
+  meals: 0,
+  shieldLv: 0,
+  bowLv: 0,
   power: 1,
   towers: [] as number[],
 }
@@ -116,6 +120,11 @@ if (save.hp <= 0) {
   save.z = start.z
   save.hp = 5
 }
+for (const key of ['ore', 'meals', 'shieldLv', 'bowLv'] as const) {
+  if (!Number.isSafeInteger(save[key]) || save[key] < 0) save[key] = 0
+}
+save.bowLv = min(2, save.bowLv)
+save.shieldLv = min(2, save.shieldLv)
 const towers = windTowers()
 save.towers = towers
   .filter((o) => Array.isArray(save.towers) && save.towers.includes(o.id))
@@ -405,15 +414,16 @@ function collect() {
   const o = pickups[nearby]
   o.g.visible = false
   save.opened.push(nearby)
+  if (!o.type) save.ore += 2
   if (o.type) {
     save.food++
     message('获得风果 × 1')
   } else if (save.power < 4) {
     save.power++
-    message('获得锐刃符石 · 攻击力 +1')
+    message('攻击力 +1 · 星矿 +2')
   } else {
     save.food += 3
-    message('获得风果 × 3')
+    message('风果 +3 · 星矿 +2')
   }
   nearby = -1
   store()
@@ -441,6 +451,7 @@ function practice() {
   unlock()
   cancel()
   combatUntil = t + 3
+  counterUntil = -1
   combo = freeze = landing = parry = 0
   lastHit = -2
   x = 0
@@ -485,10 +496,23 @@ function respawn() {
   boss.hp = boss.total
   store()
 }
+let guardStart = -10,
+  counterUntil = -1
 function hurt(n: number, fall = false) {
   if (inv > 0 || roll > 0 || save.hp <= 0) return
-  if (!fall && block && energy >= 16) {
-    energy -= 16
+  const cost = 16 - 4 * save.shieldLv
+  if (!fall && block && t - guardStart < 0.2 && energy >= cost) {
+    inv = 0.65
+    parry = 0.26
+    freeze = 0.115
+    kick = 0.072
+    counterUntil = t + 2
+    sound('guard')
+    message('精准格挡 · 两秒内近战反击 ×2', 1.5)
+    return
+  }
+  if (!fall && block && energy >= cost) {
+    energy -= cost
     inv = 0.46
     parry = 0.26
     freeze = 0.05
@@ -532,7 +556,7 @@ function fire(pos: T.Vector3, to: T.Vector3, hostile: boolean, power = 0) {
       : launch(pos, to, 53 + power * 32),
     life: hostile ? 2 : 1.25 + power * 0.6,
     hostile,
-    damage: save.power * (power >= 0.98 ? 2 : 1),
+    damage: save.power * (power >= 0.98 ? 2 : 1) + save.bowLv,
   })
 }
 function targetPoint() {
@@ -658,13 +682,14 @@ function hit(e: typeof boss, n: number, point?: T.Vector3, ranged = false) {
     return
   }
   save.dead.push(e.id)
+  save.ore += e === boss ? 5 : 1
   save.food++
   store()
   if (e === boss) {
     if (grip) inv = 1.5
     grip = false
     message('岩脊巨兽已倒下 · 风境重归宁静', 5)
-  } else message('魔物已清除 · 风果 +1', 1.4)
+  } else message('风果 +1 · 星矿 +1', 1.4)
 }
 function strike() {
   if (bow) return
@@ -745,7 +770,16 @@ function resolveBlade(dt: number, progress: number) {
     }
     if (contact) {
       touched.add(e.id)
-      hit(e, m.damage * save.power * (core ? 5 : 1), contact)
+      const counter = t < counterUntil
+      hit(
+        e,
+        m.damage * save.power * (core ? 5 : 1) * (counter ? 2 : 1),
+        contact,
+      )
+      if (counter) {
+        counterUntil = -1
+        message('回击 · 双倍伤害', 0.7)
+      }
       if (core && e.alive) message('晶核重击', 0.45)
     }
   }
@@ -836,6 +870,7 @@ function action(id: string, on: boolean) {
     }
   }
   if (id === 'block') {
+    if (on && !block) guardStart = t
     block = on
     if (on) {
       cancel()
@@ -1663,7 +1698,60 @@ function panel(mode: string) {
       death: '旅途暂歇',
     } as Record<string, string>
   )[mode]
-  if (mode === 'bag') {
+  if (mode === 'workshop') {
+    $('h2').textContent = '旅人工坊'
+    content.innerHTML =
+      '星矿 ' +
+      save.ore +
+      '　风果 ' +
+      save.food +
+      '　果酱 ' +
+      save.meals +
+      '<br>宝箱掉落 2 星矿，野外魔物掉落 1 星矿'
+    const recipe = (
+      name: string,
+      detail: string,
+      ready: boolean,
+      craft: () => void,
+    ) => {
+      const row = document.createElement('div')
+      row.className = 'recipe'
+      const action = document.createElement('button')
+      action.textContent = name
+      action.disabled = !ready
+      action.onclick = () => {
+        craft()
+        store()
+        panel('workshop')
+      }
+      row.append(detail, action)
+      content.append(row)
+    }
+    recipe('熬制果酱', '风果 ×2 · 恢复全部生命和体力', save.food >= 2, () => {
+      save.food -= 2
+      save.meals++
+    })
+    for (const key of ['shieldLv', 'bowLv'] as const) {
+      const level = save[key],
+        cost = 2 + level * 2
+      const label = key === 'shieldLv' ? '木盾' : '长弓'
+      recipe(
+        label + (level === 2 ? ' · 满级' : ' +' + (level + 1)),
+        level === 2
+          ? '强化完成'
+          : '星矿 ×' +
+              cost +
+              ' · ' +
+              (key === 'shieldLv' ? '格挡消耗 −4' : '每箭伤害 +1'),
+        level < 2 && save.ore >= cost,
+        () => {
+          save.ore -= cost
+          save[key]++
+        },
+      )
+    }
+    button('返回行囊', () => panel('bag'))
+  } else if (mode === 'bag') {
     content.innerHTML =
       '岚 · 流沙旅人<br>树枝棍 · 木盾 · 长弓<br>攻击力 ' +
       save.power +
@@ -1671,7 +1759,24 @@ function panel(mode: string) {
       save.food +
       '　 已击败 ' +
       save.dead.length +
-      '<br>靠近宝箱，点 ＋ 获取装备强化'
+      '<br>星矿 ' +
+      save.ore +
+      '　果酱 ' +
+      save.meals +
+      '　盾 +' +
+      save.shieldLv +
+      '　弓 +' +
+      save.bowLv +
+      '<br>受击前 0.2 秒格挡，可在 2 秒内回击 ×2'
+    button('旅人工坊', () => panel('workshop'))
+    if (save.meals > 0 && (save.hp < 5 || energy < 99.99))
+      button('使用果酱', () => {
+        save.meals--
+        save.hp = 5
+        energy = 100
+        store()
+        close()
+      })
     if (save.food > 0 && save.hp < 5)
       button('吃风果 +2 ♥', () => {
         save.food--
@@ -1733,7 +1838,7 @@ function panel(mode: string) {
     footer.append(assistButton)
     content.append(
       document.createElement('br'),
-      '0.6.0　' + lastRate + ' FPS　' + screen.width + ' × ' + screen.height,
+      '0.7.0　' + lastRate + ' FPS　' + screen.width + ' × ' + screen.height,
     )
     button(muted ? '开启音效' : '关闭音效', () => {
       toggle()

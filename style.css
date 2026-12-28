@@ -512,3 +512,23 @@ footer button:last-child {
   border-width: 2px;
   inset: 10px;
 }
+.recipe {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #eedca137;
+  margin-top: 0.45rem;
+  padding-top: 0.45rem;
+  font-size: 13px;
+  text-align: left;
+}
+.recipe button {
+  position: relative;
+  flex-shrink: 0;
+  color: #ffe2a5;
+  border-radius: 20px;
+  padding: 0.45em 0.8em;
+}
+.recipe button:disabled {
+  opacity: 0.44;
+}
