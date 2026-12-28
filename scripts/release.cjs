@@ -48,7 +48,7 @@ const assert = require('node:assert/strict')
     })
     await p.goto(url)
     await ready()
-    assert.match(await p.title(), /0\.9\.0/)
+    assert.match(await p.title(), /0\.9\.1/)
     const saved = () =>
       p.evaluate(() => JSON.parse(localStorage.getItem('windRealm-v050')))
     assert.equal((await saved()).power, 3)

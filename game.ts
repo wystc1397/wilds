@@ -1,3 +1,4 @@
+import { kinetics } from './motion'
 import { course, launchHeight } from './course'
 import { weather, forecast } from './weather'
 import { windTowers } from './beacons'
@@ -137,6 +138,7 @@ save.towers = towers
   .filter((o) => Array.isArray(save.towers) && save.towers.includes(o.id))
   .map((o) => o.id)
 let tracking = -1
+const moveBody = kinetics(player.obj, player.body)
 const idleZ = player.sword.rotation.z
 let x = save.x,
   z = save.z,
@@ -350,7 +352,11 @@ function collide() {
     z = boss.z + cos(a) * 4.36
   }
 }
-let nearby = -1
+let nearby = -1,
+  gestureUntil = 0,
+  gesture = 'PickUp',
+  evade = 'Dodge_Forward',
+  evadeAngle = 0
 function atTower() {
   return towers.find(
     (o) =>
@@ -420,6 +426,10 @@ function collect() {
   }
   if (nearby < 0) return
   const o = pickups[nearby]
+  if (!air && !swim && !climb && magNow < 0.15) {
+    gesture = 'PickUp'
+    gestureUntil = t + 0.58
+  }
   o.g.visible = false
   save.opened.push(nearby)
   if (!o.type) save.ore += 2
@@ -648,7 +658,19 @@ const flare = new T.Sprite(
   }),
 )
 scene.add(flare)
-let impact = -1
+const pulse = new T.Mesh(
+  new T.RingGeometry(0.9, 1, 28),
+  new T.MeshBasicMaterial({
+    color: 0xffdb88,
+    depthWrite: false,
+    transparent: true,
+    blending: T.AdditiveBlending,
+  }),
+)
+scene.add(pulse)
+let impact = -1,
+  intensity = 1,
+  impactAngle = 0
 const origin = new T.Vector3()
 function hit(e: typeof boss, n: number, point?: T.Vector3, ranged = false) {
   impact = t
@@ -660,6 +682,8 @@ function hit(e: typeof boss, n: number, point?: T.Vector3, ranged = false) {
   }
   if (point) origin.copy(point)
   const heavy = point && !ranged && move >= 2
+  intensity = heavy ? 1.36 : ranged ? 0.78 : 1
+  impactAngle = face
   sound(e === boss ? 'rock' : 'strike', !!heavy)
   freeze = heavy ? 0.09 : 0.046
   kick = heavy ? 0.094 : 0.043
@@ -837,6 +861,17 @@ function dodge() {
     return
   }
   if (energy >= 12 && !swim && !air && roll <= 0) {
+    const side = mx + Number(down.has('KeyD')) - Number(down.has('KeyA'))
+    const forward = mz + Number(down.has('KeyW')) - Number(down.has('KeyS'))
+    const offset =
+      Math.hypot(side, forward) > 0.25
+        ? heading + Math.atan2(side, forward) - face
+        : 0
+    const quarter = Math.round(offset / (PI / 2))
+    evade = ['Dodge_Forward', 'Dodge_Right', 'Dodge_Backward', 'Dodge_Left'][
+      ((quarter % 4) + 4) % 4
+    ]
+    evadeAngle = face + (quarter * PI) / 2
     roll = 0.36
     energy -= 12
     inv = 0.42
@@ -1110,11 +1145,13 @@ function simulate(dt: number) {
                       : 7.7)
     const angle = course.active
       ? dir
-      : roll > 0 || slash > 0
-        ? face
-        : glide && mag < 0.05
-          ? heading
-          : dir
+      : roll > 0
+        ? evadeAngle
+        : slash > 0
+          ? face
+          : glide && mag < 0.05
+            ? heading
+            : dir
     let dx = sin(angle) * speed * dt,
       dz = -cos(angle) * speed * dt
     const h = ground(x, z),
@@ -1404,16 +1441,23 @@ function simulate(dt: number) {
 }
 function animate(mag: number, dt: number, sprint: boolean, raiseBow: boolean) {
   const age = t - impact + 0.026
+  pulse.visible = age < 0.195
+  if (pulse.visible) {
+    pulse.position.copy(origin)
+    pulse.quaternion.copy(camera.quaternion)
+    pulse.scale.setScalar(intensity * age * 5.4)
+    pulse.material.opacity = 0.76 * (1 - age / 0.195)
+  }
   flare.visible = age < 0.17
   flare.position.copy(origin)
-  flare.scale.setScalar(2.25 * (1 - clamp(age / 0.17)))
+  flare.scale.setScalar(intensity * 2.25 * (1 - clamp(age / 0.17)))
   for (const [i, o] of sparks.entries()) {
     o.visible = age < 0.32
     if (o.visible) {
-      const r = age * (3 + (i % 4))
+      const r = age * (3 + (i % 4)) * intensity
       o.position.copy(origin)
-      o.position.x += sin(i * 2.4) * r
-      o.position.z += cos(i * 2.4) * r
+      o.position.x += (sin(i * 2.4) + 0.45 * sin(impactAngle)) * r
+      o.position.z += (cos(i * 2.4) - 0.45 * cos(impactAngle)) * r
       o.position.y += age * (i * 0.75 - 2) - age * age * 8
       o.rotation.z = i * 2.4
       o.scale.set(0.12, 0.43, 0.12).multiplyScalar(1 - age / 0.32)
@@ -1428,7 +1472,7 @@ function animate(mag: number, dt: number, sprint: boolean, raiseBow: boolean) {
     raiseBow && !block && !moving && !swim && !air && roll <= 0 && reaction <= 0
   if (slash > 0) pose(dt, moves[move].name, 1, progress)
   else if (reaction > 0) pose(dt, 'Hit_B', 1, 1 - reaction / 0.31)
-  else if (roll > 0) pose(dt, 'Dodge_Forward', 1, 1 - roll / 0.36)
+  else if (roll > 0) pose(dt, evade, 1, 1 - roll / 0.36)
   else if (block)
     parry > 0
       ? pose(dt, 'Block_Hit', 1, 1 - parry / 0.26)
@@ -1441,7 +1485,13 @@ function animate(mag: number, dt: number, sprint: boolean, raiseBow: boolean) {
   else if (mag > 0.08 || moving)
     pose(
       dt,
-      mag < 0.35 || aiming ? 'Walking_A' : 'Running_A',
+      sprint
+        ? 'Running_B'
+        : aiming && mz < -0.25
+          ? 'Walking_Backwards'
+          : mag < 0.35 || aiming
+            ? 'Walking_A'
+            : 'Running_A',
       moving
         ? 0.84
         : sprint
@@ -1450,8 +1500,10 @@ function animate(mag: number, dt: number, sprint: boolean, raiseBow: boolean) {
             ? 0.74 + mag * 0.36
             : 0.64 + mag * 0.72,
     )
+  else if (gestureUntil > t) pose(dt, gesture, 1, 1 - (gestureUntil - t) / 0.58)
   else pose(dt, 'Idle')
   const free =
+    gestureUntil <= t &&
     !aiming &&
     !block &&
     !moving &&
@@ -1464,8 +1516,31 @@ function animate(mag: number, dt: number, sprint: boolean, raiseBow: boolean) {
     !aiming &&
     slash <= 0 &&
     !block &&
-    (mag > 0.35 || t > combatUntil || moving || swim || air || roll > 0 || bow)
-  body.rotation.x = swim ? 1.01 : glide ? 0.28 : 0
+    (gestureUntil > t ||
+      mag > 0.35 ||
+      t > combatUntil ||
+      moving ||
+      swim ||
+      air ||
+      roll > 0 ||
+      bow)
+  moveBody(
+    dt,
+    y,
+    face,
+    sprint ? 1.15 : mag,
+    free,
+    air,
+    glide,
+    swim,
+    moving,
+    walk,
+    landing,
+    slash > 0 ? move : -1,
+    progress,
+    moves[move].from,
+    moves[move].to,
+  )
   shield.visible = sword.visible = !stow && !aiming && !climb && !glide && !swim
   gear!.bow.visible = aiming
   gear!.wings.visible = glide
@@ -1498,7 +1573,10 @@ function animate(mag: number, dt: number, sprint: boolean, raiseBow: boolean) {
             : 'smile',
   )
   aimBlend += ((aiming ? 1 : 0) - aimBlend) * (1 - Math.exp(-dt * 13))
-  const fov = (innerWidth < innerHeight ? 74 : 56) - aimBlend * (9 + draw * 6)
+  const fov =
+    (innerWidth < innerHeight ? 74 : 56) -
+    aimBlend * (9 + draw * 6) -
+    1.65 * intensity * clamp(1 - age / 0.18) ** 2
   if (abs(camera.fov - fov) > 0.01) {
     camera.fov = fov
     camera.updateProjectionMatrix()
@@ -1809,6 +1887,8 @@ function panel(mode: string) {
     button('旅人工坊', () => panel('workshop'))
     if (save.meals > 0 && (save.hp < 5 || energy < 99.99))
       button('使用果酱', () => {
+        gesture = 'Use_Item'
+        gestureUntil = t + 0.58
         save.meals--
         save.hp = 5
         energy = 100
@@ -1817,6 +1897,8 @@ function panel(mode: string) {
       })
     if (save.food > 0 && save.hp < 5)
       button('吃风果 +2 ♥', () => {
+        gesture = 'Use_Item'
+        gestureUntil = t + 0.58
         save.food--
         save.hp = min(5, save.hp + 2)
         store()
@@ -1926,7 +2008,7 @@ function panel(mode: string) {
     footer.append(assistButton)
     content.append(
       document.createElement('br'),
-      '0.9.0　' + lastRate + ' FPS　' + screen.width + ' × ' + screen.height,
+      '0.9.1　' + lastRate + ' FPS　' + screen.width + ' × ' + screen.height,
     )
     button(muted ? '开启音效' : '关闭音效', () => {
       toggle()

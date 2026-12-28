@@ -68,11 +68,12 @@ export function phase(index: number, p: number) {
   const m = moves[index],
     a = index === 2 ? 0.42 : index === 3 ? 0.24 : 0.295,
     b = index === 3 ? 0.75 : a + 0.29
+  const drive = clamp((p - a) / (b - a))
   return p < a
-    ? (m.from * p) / a
+    ? m.from * (p / a) ** 1.17
     : p < b
-      ? m.from + ((p - a) / (b - a)) * (m.to - m.from)
-      : m.to + ((p - b) / (1 - b)) * (1 - m.to)
+      ? m.from + (drive - 0.074 * sin(drive * 2 * Math.PI)) * (m.to - m.from)
+      : m.to + (1 - ((1 - p) / (1 - b)) ** 1.32) * (1 - m.to)
 }
 export function fighter(
   asset: GLTF,
@@ -158,6 +159,13 @@ export function fighter(
   const adjusted = foe
     ? []
     : [
+        'hips',
+        'upperlegl',
+        'upperlegr',
+        'lowerlegl',
+        'lowerlegr',
+        'footl',
+        'footr',
         'chest',
         'head',
         'upperarml',
@@ -176,11 +184,17 @@ export function fighter(
   function pose(dt: number, name: string, speed = 1, progress?: number) {
     const a = actions.get(name)!
     if (a !== active) {
-      if (active) active.fadeOut(0.075)
+      const fade =
+        name.startsWith('1H_') || name.startsWith('2H_')
+          ? 0.056
+          : name === 'Idle' || name === 'Running_A'
+            ? 0.135
+            : 0.083
+      if (active) active.fadeOut(fade)
       a.reset()
         .setEffectiveWeight(1)
         .setLoop(progress === undefined ? T.LoopRepeat : T.LoopOnce, Infinity)
-        .fadeIn(active ? 0.075 : 0.001)
+        .fadeIn(active ? fade : 0.001)
         .play()
       active = a
     }
@@ -221,6 +235,7 @@ export class Blade {
   oldTip = new T.Vector3()
   private buffer = new Float32Array(count * 6)
   private mesh: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>
+  private inner = new T.Vector3()
   private samples = 0
   constructor() {
     const geo = new T.BufferGeometry(),
@@ -257,7 +272,7 @@ export class Blade {
     this.tip.set(0, 1.41, 0).applyMatrix4(sword.matrixWorld)
     if (on) {
       this.buffer.copyWithin(6, 0)
-      this.base.clone().lerp(this.tip, 0.3).toArray(this.buffer)
+      this.inner.copy(this.base).lerp(this.tip, 0.42).toArray(this.buffer)
       this.tip.toArray(this.buffer, 3)
       this.samples = Math.min(count, this.samples + 1)
       this.mesh.geometry.setDrawRange(0, (this.samples - 1) * 6)

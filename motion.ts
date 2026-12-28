@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { clamp } from './terrain'
+import { clamp, ground } from './terrain'
 
 type Joint = (name: string) => T.Object3D
 const V = T.Vector3
@@ -120,8 +120,8 @@ export function traveller(bone: Joint, club: T.Mesh, shield: T.Object3D) {
         const stride = lead * sign * swing
         v.set(
           sign * (0.295 + 0.044 * swing),
-          -0.49 + 0.39 * swing + 0.36 * stride,
-          0.04 + 0.14 * swing + 0.26 * stride,
+          -0.52 + 0.29 * swing + 0.24 * stride,
+          0.075 + 0.09 * swing + 0.34 * stride,
         )
       }
       arms[i](
@@ -129,6 +129,158 @@ export function traveller(bone: Joint, club: T.Mesh, shield: T.Object3D) {
         p.set(sign * 0.33, -1, -0.28),
         glide || climb ? 1 : clamp(0.79 + swing),
       )
+    }
+  }
+}
+
+// Two passes of cyclic coordinate descent. Each correction is solved in
+// parent space so the body scale and slope don't stretch the leg bones.
+function footPlant(bone: Joint, side: string) {
+  const thigh = bone('upperleg' + side),
+    shin = bone('lowerleg' + side),
+    foot = bone('foot' + side)
+  const origin = new V(),
+    tip = new V(),
+    goal = new V(),
+    a = new V(),
+    b = new V()
+  const q = new T.Quaternion(),
+    id = new T.Quaternion(),
+    inv = new T.Matrix4()
+  const joints = [shin, thigh]
+  let lift = 0,
+    tilt = 0,
+    bank = 0
+  return (dt: number, base: number, weight: number) => {
+    if (!weight) {
+      lift = tilt = bank = 0
+      return
+    }
+    foot.getWorldPosition(goal)
+    const x = goal.x,
+      z = goal.z
+    const influence = weight * clamp((base + 0.36 - goal.y) / 0.19)
+    const alpha = 1 - Math.exp(-dt * 24)
+    lift += (clamp(ground(x, z) - base, -0.09, 0.16) * influence - lift) * alpha
+    goal.y += lift
+    const parent = thigh.parent!
+    parent.getWorldQuaternion(q)
+    const forward = a.set(0, 0, 1).applyQuaternion(q)
+    const dx = forward.x * 0.13,
+      dz = forward.z * 0.13
+    tilt +=
+      (clamp(
+        (ground(x + dx, z + dz) - ground(x - dx, z - dz)) / 0.26,
+        -0.42,
+        0.42,
+      ) *
+        influence -
+        tilt) *
+      alpha
+    bank +=
+      (clamp(
+        (ground(x + dz, z - dx) - ground(x - dz, z + dx)) / 0.26,
+        -0.32,
+        0.32,
+      ) *
+        influence -
+        bank) *
+      alpha
+    if (Math.abs(lift) > 0.002)
+      for (let i = 0; i < 2; i++)
+        for (const j of joints) {
+          foot.getWorldPosition(tip)
+          inv.copy(j.parent!.matrixWorld).invert()
+          origin.copy(j.position)
+          a.copy(tip).applyMatrix4(inv).sub(origin).normalize()
+          b.copy(goal).applyMatrix4(inv).sub(origin).normalize()
+          q.setFromUnitVectors(a, b)
+          j.quaternion.premultiply(id.identity().rotateTowards(q, 0.24))
+        }
+    foot.rotateX(-tilt)
+    foot.rotateZ(bank * 0.7)
+  }
+}
+export function kinetics(bone: Joint, body: T.Object3D) {
+  const feet = ['l', 'r'].map((s) => footPlant(bone, s))
+  const chest = bone('chest'),
+    hips = bone('hips'),
+    head = bone('head')
+  const shins = ['l', 'r'].map((s) => bone('lowerleg' + s)),
+    legs = ['l', 'r'].map((s) => bone('upperleg' + s))
+  let old = 0,
+    lean = 0,
+    turn = 0,
+    pace = 0,
+    flight = 0,
+    roll = 0,
+    clock = 0
+  return (
+    dt: number,
+    y: number,
+    angle: number,
+    speed: number,
+    free: boolean,
+    air: boolean,
+    glide: boolean,
+    swim: boolean,
+    climbing: boolean,
+    phase: number,
+    landing: number,
+    move: number,
+    swing: number,
+    contact: number,
+    finish: number,
+  ) => {
+    clock += dt
+    const mix = 1 - Math.exp(-dt * 11)
+    const delta = Math.atan2(Math.sin(angle - old), Math.cos(angle - old))
+    old = angle
+    const drive = free ? speed : 0
+    turn += (clamp(delta / Math.max(dt, 0.001), -4, 4) * drive - turn) * mix
+    lean += (clamp((drive - pace) * 0.42, -0.14, 0.17) - lean) * mix
+    pace += (drive - pace) * mix
+    flight += ((swim ? 1.14 : glide ? 0.26 : 0) - flight) * mix
+    roll += ((glide ? clamp(delta * 4, -0.42, 0.42) : 0) - roll) * mix
+    body.rotation.set(flight, 0, roll)
+    if (free) {
+      chest.rotateX(
+        0.088 * pace + lean + 0.035 * Math.sin(clock * 2.6) * (1 - pace),
+      )
+      chest.rotateZ(-turn * 0.047)
+      head.rotateY(turn * 0.053)
+      head.rotateX(-lean * 0.65 - 0.04 * pace)
+      const squash = clamp(landing / 0.21)
+      chest.rotateX(0.23 * squash)
+      hips.rotateX(0.065 * squash)
+    }
+    if (move >= 0) {
+      const prep = clamp(swing / contact)
+      const strike = clamp((swing - contact) / (finish - contact))
+      const recover = clamp((swing - finish) / (1 - finish))
+      const twist =
+        Math.sin(prep * Math.PI * 0.5) - 1.82 * strike + 0.82 * recover
+      const side = move === 1 ? -1 : 1
+      chest.rotateY(side * twist * (move === 3 ? 0.14 : 0.088))
+      chest.rotateX(
+        (move === 2 || move === 5 ? 0.19 : 0.09) * (strike - recover) -
+          0.06 * Math.sin(prep * Math.PI),
+      )
+      head.rotateY(-side * twist * 0.055)
+    }
+    for (let i = 0; i < 2; i++) {
+      const sign = i ? 1 : -1
+      if (climbing) {
+        const step = 0.5 + 0.5 * Math.sin(phase) * sign
+        legs[i].rotateX(0.25 + 0.34 * step)
+        shins[i].rotateX(-0.42 * step)
+      } else if (swim || glide) {
+        legs[i].rotateX(
+          sign * (swim ? 0.29 : 0.07) * Math.sin(clock * (swim ? 7 : 3)),
+        )
+        shins[i].rotateX(-0.18)
+      }
+      feet[i](dt, y, free && !air && !climbing && !swim ? 1 : 0)
     }
   }
 }

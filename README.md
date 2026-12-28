@@ -1,4 +1,4 @@
-# 风境 · Wilds V0.9.0
+# 风境 · Wilds V0.9.1
 
 [正式站](https://wystc1397.github.io/wilds/) · [构建与部署](https://github.com/wystc1397/wilds/actions/workflows/pages.yml)
 
@@ -89,3 +89,9 @@ Three.js 渲染。lan.ts 和 lanFace.ts 装配 Blender 网格并生成表情，l
 ![角色正侧背](screenshots/v09/idle.png)
 
 全身使用 Blender 网格，保留 KayKit 授权基础动作。脸部表情结合实时绘制和两组形态键。工程预览用的脸部和服装纹理由游戏内画布导出至 docs/lan。
+
+## V0.9.1 · 动作与命中
+
+方向闪避根据移动输入与角色朝向选择前后左右。脚底贴坡、起停倾斜、攀爬时屈膝、飞行侧倾和挥击转体叠加在原动作上。授权动作库包含 40 段，部分供后续交互使用。执行 `node scripts/poses.cjs` 渲染动作检查图。
+
+![动作库抽帧](screenshots/v09/poses.png)
