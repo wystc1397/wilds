@@ -49,7 +49,12 @@ jobs:
         run: |
           test -s ../dist/index.html
           mkdir -p preview/v0.4.2
-          rsync -a --delete ../dist/ preview/v0.4.2/
+          # Equal-length hashed URLs can change within the checkout timestamp.
+          rsync -ac --delete ../dist/ preview/v0.4.2/
+          cmp ../dist/index.html preview/v0.4.2/index.html
+          grep -oE 'assets/[A-Za-z0-9_.-]+' preview/v0.4.2/index.html | while read -r asset; do
+            test -s "preview/v0.4.2/$asset"
+          done
           touch .nojekyll
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
