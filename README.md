@@ -4,11 +4,13 @@
 
 [在 Safari 中打开游戏](https://wystc1397.github.io/wilds/) · [构建与部署记录](https://github.com/wystc1397/wilds/actions/workflows/pages.yml)
 
+![手机扫码游玩](screenshots/play.png)
+
 ![风起高地](screenshots/windrise.png)
 
 ## 部署
 
-推送到 main 后，GitHub Actions 会执行类型检查、构建、打包并发布到 GitHub Pages。仓库的 Settings → Pages → Source 应设置为 GitHub Actions。在成功的工作流运行页面可以下载 Wilds-v0.3 静态包。
+推送到 main 后，GitHub Actions 会执行类型检查、构建、打包并发布到 GitHub Pages。站点已通过 gh-pages 分支首次发布。在成功的工作流运行页面可以下载 Wilds-v0.3 静态包。
 
 ## 在本地运行
 
