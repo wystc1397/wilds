@@ -16,34 +16,55 @@ function localStorageSafeLow() {
   }
 }
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+async function readRig(url: string, key: string, label: string, idle: number) {
+  const controller = new AbortController()
+  const response = await bounded(
+    fetch(url, { signal: controller.signal }),
+    idle,
+    controller,
+  )
+  if (!response.ok) throw Error('HTTP ' + response.status)
+  const reader = response.body?.getReader()
+  if (!reader) return bounded(response.arrayBuffer(), idle, controller)
+  const chunks: Uint8Array<ArrayBuffer>[] = []
+  let bytes = 0
+  // A slow link making progress should not restart a large download.
+  while (true) {
+    const { done, value } = await bounded(reader.read(), idle, controller)
+    if (done) break
+    chunks.push(value.slice())
+    bytes += value.length
+    stage(key, label + ' ' + Math.ceil(bytes / 1024) + ' KB')
+  }
+  const file = new Blob(chunks)
+  if (!url.includes('.glb.bin')) return file.arrayBuffer()
+  return new Response(
+    file.stream().pipeThrough(new DecompressionStream('gzip')),
+  ).arrayBuffer()
+}
 async function loadRig(key: string, name: string, label: string) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const model = name === 'Lan100' && attempt ? 'Lan090' : name
     const status = model === 'Lan090' ? '轻量主角' : label
     stage(key, attempt ? '重试 · ' + status : status)
-    const controller = new AbortController()
+    const packed =
+      import.meta.env.PROD &&
+      !attempt &&
+      document.getElementById('loading') &&
+      typeof DecompressionStream === 'function'
     const url =
       './rig/' +
       model +
       '.glb' +
+      (packed ? '.bin' : '') +
       (attempt ? '?retry=' + Date.now() : '?v=0.32.1')
     try {
-      const job = fetch(url, { signal: controller.signal }).then(
-        async (response) => {
-          if (!response.ok) throw Error('HTTP ' + response.status)
-          const asset = await loader.parseAsync(
-            await response.arrayBuffer(),
-            './rig/',
-          )
-          if (
-            !asset.scene.getObjectByName(key === 'hero' ? 'Traveller' : 'hips')
-          )
-            throw Error('骨骼数据缺失')
-          asset.scene.userData.studio = model === 'Lan100'
-          return asset
-        },
-      )
-      const asset = await bounded(job, attempt ? 15000 : 10000, controller)
+      const data = await readRig(url, key, status, attempt ? 15000 : 10000)
+      stage(key, '解析' + status)
+      const asset = await bounded(loader.parseAsync(data, './rig/'), 12000)
+      if (!asset.scene.getObjectByName(key === 'hero' ? 'Traveller' : 'hips'))
+        throw Error('骨骼数据缺失')
+      asset.scene.userData.studio = model === 'Lan100'
       stage(key)
       return asset
     } catch (err) {

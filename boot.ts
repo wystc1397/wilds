@@ -14,6 +14,7 @@ const total = tasks.size
 export function stage(key: string, label?: string) {
   const panel = document.getElementById('loading')
   if (!panel || panel.dataset.failed) return
+  window.dispatchEvent(new Event('wilds-progress'))
   if (label) tasks.set(key, label)
   else tasks.delete(key)
   const percent = Math.round((100 * (total - tasks.size)) / total)

@@ -3,7 +3,30 @@ const { webkit } = require('playwright')
 const { preview } = require('vite')
 const assert = require('node:assert/strict')
 ;(async () => {
+  let slow = false
+  let slowRequests = 0
   const server = await preview({
+    plugins: [
+      {
+        name: 'slow-model',
+        configurePreviewServer(server) {
+          server.middlewares.use((req, res, next) => {
+            if (!slow || !req.url.includes('/rig/Knight.glb')) return next()
+            slowRequests++
+            const file = require('node:fs').readFileSync(
+              'dist/rig/Knight.glb.bin',
+            )
+            res.writeHead(200, {
+              'Content-Type': 'application/octet-stream',
+              'Content-Length': file.length,
+            })
+            res.write(file.subarray(0, 65536))
+            setTimeout(() => res.write(file.subarray(65536, 131072)), 5500)
+            setTimeout(() => res.end(file.subarray(131072)), 11500)
+          })
+        },
+      },
+    ],
     preview: { host: '127.0.0.1', port: 4393, strictPort: true },
   })
   const url = server.resolvedUrls.local[0]
@@ -61,6 +84,14 @@ const assert = require('node:assert/strict')
     await p.waitForURL('**/*retry=*', { waitUntil: 'commit' })
     assert.match(await ready(), /精细角色/)
     console.log('script failure and retry OK')
+    slow = true
+    await p.route('**/Knight.glb*', (r) => r.continue())
+    await start()
+    await p.waitForSelector('#recovery', { timeout: 12000 })
+    assert.match(await p.innerText('#loading output'), /KB/)
+    assert.match(await ready(), /精细角色/)
+    assert.equal(slowRequests, 1)
+    console.log('slow stream preserved without restarting')
   } finally {
     await browser.close()
     await server.close()
