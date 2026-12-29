@@ -216,6 +216,7 @@ export function kinetics(bone: Joint, body: T.Object3D) {
     roll = 0,
     braking = 0,
     gaitSpeed = 0,
+    wallBlend = 0,
     clock = 0
   return (
     dt: number,
@@ -238,6 +239,8 @@ export function kinetics(bone: Joint, body: T.Object3D) {
     const mix = 1 - Math.exp(-dt * 11)
     const delta = Math.atan2(Math.sin(angle - old), Math.cos(angle - old))
     old = angle
+    // Ease into a wall even when a single collision step changes the movement mode.
+    wallBlend += ((climbing ? 1 : 0) - wallBlend) * (1 - Math.exp(-dt * 18))
     const drive = free ? speed : 0
     braking +=
       (clamp((gaitSpeed - drive) * 2.3) - braking) * (1 - Math.exp(-dt * 18))
@@ -290,19 +293,29 @@ export function kinetics(bone: Joint, body: T.Object3D) {
       chest.rotateZ(side * (0.06 * load - 0.08 * drive))
       head.rotateY(-side * twist * 0.075)
     }
+    // On top of a pillar the terrain lies below the actual contact surface.
+    const plant =
+      free &&
+      !air &&
+      !climbing &&
+      !swim &&
+      Math.abs(y - ground(body.parent!.position.x, body.parent!.position.z)) <
+        0.2
+        ? (1 - wallBlend) * (1 - 0.45 * clamp(landing / 0.21))
+        : 0
     for (let i = 0; i < 2; i++) {
       const sign = i ? 1 : -1
-      if (climbing) {
+      if (climbing || (free && wallBlend > 0.001)) {
         const step = 0.5 + 0.5 * Math.sin(phase) * sign
-        legs[i].rotateX(0.25 + 0.34 * step)
-        shins[i].rotateX(-0.42 * step)
+        legs[i].rotateX((0.25 + 0.34 * step) * wallBlend)
+        shins[i].rotateX(-0.42 * step * wallBlend)
       } else if (swim || glide) {
         legs[i].rotateX(
           sign * (swim ? 0.29 : 0.07) * Math.sin(clock * (swim ? 7 : 3)),
         )
         shins[i].rotateX(-0.18)
       }
-      feet[i](dt, y, free && !air && !climbing && !swim ? 1 : 0)
+      feet[i](dt, y, plant)
     }
   }
 }

@@ -647,3 +647,39 @@ footer button.swatch[aria-pressed='true'] {
   box-shadow: 0 0 11px #6cfcee;
   background: #126675dc;
 }
+#loading > div {
+  text-align: center;
+  max-width: min(88vw, 460px);
+  overflow-wrap: anywhere;
+}
+#loading progress {
+  display: block;
+  margin: 22px auto 10px;
+  width: min(72vw, 300px);
+  height: 8px;
+  accent-color: #8ce8dc;
+}
+#loading output,
+#loading small,
+#bootError {
+  display: block;
+  font: 14px/1.6 system-ui;
+  color: #e8fff9;
+}
+#bootError:not(:empty) {
+  margin-top: 10px;
+  color: #ffd3a1;
+}
+#loading button {
+  position: static;
+  display: inline-block;
+  width: auto;
+  border-radius: 24px;
+  margin: 14px 5px 10px;
+  padding: 11px 20px;
+  font: 600 15px system-ui;
+  touch-action: manipulation;
+}
+#loading small {
+  font-size: 12px;
+}

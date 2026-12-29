@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { bounded, safeMode, stage } from './boot'
 import * as T from 'three'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import script from 'three/examples/jsm/libs/basis/basis_transcoder.js?url'
@@ -19,34 +20,53 @@ export async function terrainTextures(renderer: T.WebGLRenderer) {
         ? wasm
         : url,
   )
-  const ktx = new KTX2Loader(manager).setWorkerLimit(2).detectSupport(renderer)
-  const jpeg = new T.TextureLoader()
-  let timer = 0
+  let ktx: KTX2Loader | undefined
   try {
-    const timeout = new Promise<never>((_, reject) => {
-      timer = window.setTimeout(() => reject(Error('texture timeout')), 6500)
-    })
-    const result = await Promise.race([
-      Promise.all(names.map((n) => ktx.loadAsync('./world/' + n + '.ktx2'))),
-      timeout,
-    ])
-    for (const [i, u] of Object.values(surfaces).entries()) u.value = result[i]
-    return 'KTX2'
-  } catch {
-    await Promise.all(
-      Object.values(surfaces).map(async (u, i) => {
-        u.value = await jpeg.loadAsync('./world/' + names[i] + '.jpg')
+    if (!safeMode) {
+      try {
+        stage('textures', '压缩纹理')
+        ktx = new KTX2Loader(manager).setWorkerLimit(2).detectSupport(renderer)
+        const result = await bounded(
+          Promise.all(
+            names.map((n) => ktx!.loadAsync('./world/' + n + '.ktx2')),
+          ),
+          6500,
+        )
+        for (const [i, u] of Object.values(surfaces).entries())
+          u.value = result[i]
+        return 'KTX2'
+      } catch {
+        /* Use the original JPG textures if decoding stalls. */
+      } finally {
+        ktx?.dispose()
+      }
+    }
+    stage('textures', '兼容纹理')
+    const jpeg = new T.TextureLoader()
+    const files = await Promise.all(
+      names.map(async (n) => {
+        try {
+          return await bounded(jpeg.loadAsync('./world/' + n + '.jpg'), 8500)
+        } catch {
+          return null
+        }
       }),
     )
-    return 'JPG'
+    for (const [i, u] of Object.values(surfaces).entries()) {
+      const texture =
+        files[i] ??
+        new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1)
+      texture.needsUpdate = true
+      u.value = texture
+    }
+    return files.every(Boolean) ? 'JPG' : '基础纹理'
   } finally {
-    clearTimeout(timer)
+    stage('textures')
     for (const { value } of Object.values(surfaces))
       if (value) {
         value.wrapS = value.wrapT = T.RepeatWrapping
         value.anisotropy = 2
         value.colorSpace = T.NoColorSpace
       }
-    ktx.dispose()
   }
 }

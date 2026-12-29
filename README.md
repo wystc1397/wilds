@@ -1,4 +1,4 @@
-# 风境 · Wilds V0.32.0
+# 风境 · Wilds V0.32.1
 
 [正式站](https://wystc1397.github.io/wilds/) · [构建与部署](https://github.com/wystc1397/wilds/actions/workflows/pages.yml)
 
@@ -179,3 +179,11 @@ Three.js 渲染。lan.ts 和 lanFace.ts 装配 Blender 网格并生成表情，l
 ![驿站骑乘](screenshots/v32/saddle.jpg)
 
 运行 `npm run check && npm run build && npm run play`，另开终端运行 `WILD_URL=http://127.0.0.1:4195/ npm run test:frontier`。测试使用隔离的 WebKit 移动视口，截图写入 `screenshots/v32`。真机持续帧率和温升需要另测。
+
+## V0.32.1 · 跑步与启动恢复
+
+跑步和冲刺时，在脚底贴地修正前平滑腿部骨骼和髋部高度。攀壁和落地时逐渐切换腿部姿势。行进速度和存档格式保持不变。
+
+启动进度按已完成的任务数计算。模型首次加载限时 10 秒，失败后重试一次，限时 15 秒。精细主角失败时改载轻量模型。压缩纹理不可用时依次尝试 JPG 和基础色。等待 8 秒后可主动重新加载或选择兼容模式，35 秒后仍未完成则显示超时提示。追加 `?safe=1` 可直接用流畅画质、轻量角色、JPG 和无抗锯齿模式启动，不会改写已保存的画质设置。
+
+运行 `npm run build && node scripts/startup.cjs` 可在本机模拟请求挂起、模型或纹理失败、脚本加载失败，并验证重试与兼容模式。

@@ -1,3 +1,4 @@
+import { stage, failBoot, safeMode } from './boot'
 import { arsenal, weapons } from './weapons'
 import { grove } from './harvest'
 import { fireField } from './brush'
@@ -62,21 +63,21 @@ const screen = $<HTMLCanvasElement>('#screen'),
   dialog = $<HTMLDialogElement>('dialog')
 if (
   !screen.getContext('webgl2', {
-    antialias: true,
+    antialias: !safeMode,
     alpha: false,
     powerPreference: 'high-performance',
   })
 ) {
-  document.body.innerHTML =
-    '<p style="text-align:center;margin:25vh 10%;color:#183639">风境需要 WebGL 2。请关闭占用图形资源的页面并重试，或使用支持 WebGL 2 的设备。</p>'
+  failBoot('WebGL 2 不可用，请关闭其他图形页面后重试')
   throw new Error('WebGL 2 unavailable')
 }
 const renderer = new T.WebGLRenderer({
   canvas: screen,
-  antialias: true,
+  antialias: !safeMode,
   alpha: false,
   powerPreference: 'high-performance',
 })
+stage('graphics')
 const textures = terrainTextures(renderer)
 renderer.shadowMap.enabled = true
 renderer.shadowMap.autoUpdate = false
@@ -90,6 +91,7 @@ try {
   const preset = localStorage.getItem('wilds.graphics')
   if (preset && /^[012]$/.test(preset)) quality = Number(preset)
 } catch {}
+if (safeMode) quality = 0
 let detail = quality
 const profiles = ['流畅', '均衡', '高清']
 function resize() {
@@ -111,11 +113,12 @@ resize()
 addEventListener('resize', resize)
 buildWorld()
 worldDetail(quality)
+stage('world')
 const [[knight, rogue, lan], textureMode] = await Promise.all([
   combatants,
   textures,
 ]).catch((err) => {
-  $('#loading').textContent = '模型加载失败，请刷新重试'
+  failBoot(err instanceof Error ? err.message : '资源加载失败')
   throw err
 })
 const player = fighter(knight, knight.animations, lan.scene),
@@ -3142,7 +3145,8 @@ function panel(mode: string) {
     footer.append(assistButton)
     content.append(
       document.createElement('br'),
-      '0.32.0　' +
+      '0.32.1　' +
+        (safeMode ? '兼容模式　' : '') +
         (lan.scene.userData.studio ? '精细角色' : '轻量角色') +
         '　' +
         textureMode +
@@ -3400,6 +3404,7 @@ let sampleTime = 0,
   frames = 0,
   lowWindows = 0,
   highWindows = 0
+let booting = true
 function frame(now: number) {
   requestAnimationFrame(frame)
   if (now - last < (battery ? 30 : 14)) return
@@ -3447,7 +3452,11 @@ function frame(now: number) {
   weather(save.clock, x, y, z, elapsed)
   skyLight(camera, skyState.value)
   renderer.render(scene, camera)
-  if (!frames) document.getElementById('loading')?.remove()
+  if (booting && !renderer.getContext().isContextLost()) {
+    booting = false
+    stage('frame')
+    document.getElementById('loading')?.remove()
+  }
   frames++
   if (sampleTime > 3) {
     const fps = frames / sampleTime,
@@ -3477,4 +3486,5 @@ function frame(now: number) {
     frames = 0
   }
 }
+stage('scene')
 requestAnimationFrame(frame)

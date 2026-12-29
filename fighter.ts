@@ -1,3 +1,4 @@
+import { bounded, stage, safeMode } from './boot'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { traveller } from './motion'
 import { dressLan } from './lan'
@@ -15,14 +16,58 @@ function localStorageSafeLow() {
   }
 }
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-export const combatants = Promise.all(
-  ['Knight', 'Rogue', localStorageSafeLow() ? 'Lan090' : 'Lan100'].map((n) =>
-    loader.loadAsync('./rig/' + n + '.glb').then((asset) => {
-      asset.scene.userData.studio = n === 'Lan100'
+async function loadRig(key: string, name: string, label: string) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const model = name === 'Lan100' && attempt ? 'Lan090' : name
+    const status = model === 'Lan090' ? '轻量主角' : label
+    stage(key, attempt ? '重试 · ' + status : status)
+    const controller = new AbortController()
+    const url =
+      './rig/' +
+      model +
+      '.glb' +
+      (attempt ? '?retry=' + Date.now() : '?v=0.32.1')
+    try {
+      const job = fetch(url, { signal: controller.signal }).then(
+        async (response) => {
+          if (!response.ok) throw Error('HTTP ' + response.status)
+          const asset = await loader.parseAsync(
+            await response.arrayBuffer(),
+            './rig/',
+          )
+          if (
+            !asset.scene.getObjectByName(key === 'hero' ? 'Traveller' : 'hips')
+          )
+            throw Error('骨骼数据缺失')
+          asset.scene.userData.studio = model === 'Lan100'
+          return asset
+        },
+      )
+      const asset = await bounded(job, attempt ? 15000 : 10000, controller)
+      stage(key)
       return asset
-    }),
+    } catch (err) {
+      if (attempt)
+        throw Error(
+          status +
+            '加载失败 · ' +
+            model +
+            ' · ' +
+            (err instanceof Error ? err.message : '请检查网络'),
+        )
+    }
+  }
+  throw Error(label + '加载失败')
+}
+export const combatants = Promise.all([
+  loadRig('Knight', 'Knight', '动作骨架'),
+  loadRig('Rogue', 'Rogue', '对练角色'),
+  loadRig(
+    'hero',
+    safeMode || localStorageSafeLow() ? 'Lan090' : 'Lan100',
+    '精细主角',
   ),
-)
+])
 const prefix = '1H_Melee_Attack_'
 // Playback maps each blade's fastest travel to a readable contact window.
 export const moves = [
@@ -196,6 +241,15 @@ export function fighter(
         const joint = obj(key)
         return { joint, base: joint.quaternion.clone() }
       })
+  // Filter the clip before terrain IK. Keep the original mixer values separate
+  // so constant animation tracks never feed a filtered pose back into the rig.
+  const legs = adjusted
+    .filter(({ joint }) => /^(upperleg|lowerleg|foot)[lr]$/.test(joint.name))
+    .map(({ joint }) => ({ joint, filtered: joint.quaternion.clone() }))
+  const hips = obj('hips')
+  let rawY = hips.position.y,
+    filteredY = rawY,
+    wasRunning = false
   let active: T.AnimationAction | undefined
   function pose(dt: number, name: string, speed = 1, progress?: number) {
     const a = actions.get(name)!
@@ -226,9 +280,23 @@ export function fighter(
       a.time = clamp(progress, 0, 0.9999) * a.getClip().duration
     a.timeScale = speed
     for (const { joint, base } of adjusted) joint.quaternion.copy(base)
+    if (flutter) hips.position.y = rawY
     mixer.update(dt)
     for (const { joint, base } of adjusted) base.copy(joint.quaternion)
     if (flutter) {
+      rawY = hips.position.y
+      const running = name === 'Running_A' || name === 'Running_B'
+      const blend =
+        running && wasRunning
+          ? 1 - Math.exp(-dt * (name === 'Running_B' ? 29 : 24))
+          : 1
+      for (const { joint, filtered } of legs) {
+        if (blend === 1) filtered.copy(joint.quaternion)
+        else joint.quaternion.copy(filtered.slerp(joint.quaternion, blend))
+      }
+      filteredY += (rawY - filteredY) * blend
+      hips.position.y = filteredY
+      wasRunning = running
       time += dt
       motion +=
         ((name === 'Idle' || name === 'Blocking' ? 0 : 1) - motion) *
