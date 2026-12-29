@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#183639" />
     <title>风境 0.32.1 · WILDS</title>
-    <script type="module" crossorigin src="./assets/index-Byc0M5bS.js"></script>
+    <script type="module" crossorigin src="./assets/index-CZyLlf0C.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/three-C9MLnNcn.js">
     <link rel="stylesheet" crossorigin href="./assets/index-DC7sH4CO.css">
   </head>
@@ -137,10 +137,16 @@
           error.textContent = message
           controls.hidden = false
         }
-        const timer = setTimeout(
-          () => fail('启动超时，请检查网络或切换兼容模式'),
-          35000,
-        )
+        let timer
+        function watch() {
+          clearTimeout(timer)
+          timer = setTimeout(
+            () => fail('启动超时，请检查网络或切换兼容模式'),
+            35000,
+          )
+        }
+        watch()
+        addEventListener('wilds-progress', watch)
         const show = setTimeout(() => {
           if (panel.isConnected) controls.hidden = false
         }, 8000)
@@ -175,6 +181,7 @@
           observer.disconnect()
           clearTimeout(timer)
           clearTimeout(show)
+          removeEventListener('wilds-progress', watch)
           removeEventListener('error', scriptError, true)
           removeEventListener('unhandledrejection', rejected)
           removeEventListener('wilds-failed', failure)
