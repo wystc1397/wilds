@@ -51,6 +51,8 @@ const assert = require('node:assert/strict')
       for (const name of [
         'Idle',
         'Running_A',
+        'Running_B',
+        'Gliding',
         'Jump_Idle',
         'Dodge_Forward',
         'Blocking',
@@ -59,9 +61,14 @@ const assert = require('node:assert/strict')
         '2H_Melee_Attack_Spin',
       ]) {
         for (let step = 0; step < 10; step++) {
-          player.pose(0.12, name, 1, step / 10)
-          player.pose(0.016, name, 1, step / 10)
-          if (name === 'Running_A' || name === 'Idle')
+          const clip = name === 'Gliding' ? 'Jump_Idle' : name
+          player.pose(0.12, clip, 1, step / 10)
+          player.pose(0.016, clip, 1, step / 10)
+          if (
+            name.startsWith('Running') ||
+            name === 'Gliding' ||
+            name === 'Idle'
+          )
             player.travel(
               0.12,
               name === 'Idle' ? 0 : 1,
@@ -70,10 +77,10 @@ const assert = require('node:assert/strict')
               null,
               0,
               false,
-              false,
+              name === 'Gliding',
               step,
             )
-          player.root.updateMatrixWorld(true)
+          player.updateSkin()
           const center = player.obj('spine').getWorldPosition(new T.Vector3())
           for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
             camera.position

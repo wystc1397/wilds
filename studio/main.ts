@@ -270,6 +270,7 @@ async function main() {
       6,
     )
     cam.updateProjectionMatrix()
+    hero.updateSkin!()
     renderer.render(world, cam)
     requestAnimationFrame(frame)
   }

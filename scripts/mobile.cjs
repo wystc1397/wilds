@@ -5,6 +5,8 @@ const assert = require('node:assert/strict')
   const browser = await webkit.launch()
   try {
     const p = await browser.newPage({
+      // Exercise network failure independently of the service worker's cached KTX2.
+      serviceWorkers: 'block',
       isMobile: true,
       hasTouch: true,
       deviceScaleFactor: 3,

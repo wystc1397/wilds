@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#09273d"/><stop offset="1" stop-color="#3dafa1"/></linearGradient>
+<linearGradient id="light" x2=".25" y2="1"><stop stop-color="#fffada"/><stop offset="1" stop-color="#e9aa51"/></linearGradient>
+</defs>
+<rect width="512" height="512" fill="url(#sky)"/>
+<circle cx="256" cy="238" r="168" fill="none" stroke="#7fd4ca" stroke-width="4"/>
+<path fill="#317c82" d="M0 310L92 256 137 297 219 251 350 309 436 235 512 301V512H0Z"/>
+<path fill="#14425a" d="M0 329L100 365 204 285 322 336 429 297 512 334V512H0Z"/>
+<path fill="#09273d" d="M0 339Q161 438 328 380L512 339V512H0Z"/>
+<path fill="#67d4c8" d="M0 428Q213 454 317 399Q195 484 0 452Z"/>
+<path fill="url(#light)" d="M256 85L268 128 300 143 268 157 256 202 244 157 212 143 244 128Z"/>
+<path id="wing" fill="#fff4d0" d="M67 158Q168 176 241 231L253 317 213 278 201 241Q119 219 67 158ZM119 224L185 253 201 294Q140 263 119 224Z"/>
+<use href="#wing" transform="translate(512 0) scale(-1 1)"/>
+<path fill="#ffc068" d="M256 234L278 294 256 369 234 294Z"/>
+<path fill="#d47e3b" d="M256 234V369L278 294Z"/>
+</svg>

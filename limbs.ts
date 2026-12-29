@@ -1,3 +1,4 @@
+import { skinSurface } from './skin'
 import * as T from 'three'
 
 // Blender exports weights in skin-joint order. Reuse the animated rig by
@@ -13,6 +14,11 @@ export function wardrobe(
     if (!(src instanceof T.Mesh)) throw Error('Missing character mesh ' + name)
     return src
   }
+  const updates: (() => void)[] = []
+  function updateSkin() {
+    body.updateWorldMatrix(true, true)
+    for (const update of updates) update()
+  }
   function wear(name: string, mat: T.Material, outline?: T.Material) {
     const src = mesh(name)
     if (!(src instanceof T.SkinnedMesh))
@@ -22,13 +28,13 @@ export function wardrobe(
       if (!(joint instanceof T.Bone)) throw Error('Missing joint ' + b.name)
       return joint
     })
-    const skeleton = new T.Skeleton(bones)
+    const { geometry, update } = skinSurface(src.geometry, bones, body)
+    updates.push(update)
     for (const material of [mat, outline])
       if (material) {
-        const cloth = new T.SkinnedMesh(src.geometry, material)
+        const cloth = new T.Mesh(geometry, material)
         cloth.name = name + (material === outline ? 'Outline' : '')
         body.add(cloth)
-        cloth.bind(skeleton, body.matrixWorld)
         cloth.frustumCulled = false
         cloth.castShadow = material === mat
       }
@@ -43,5 +49,5 @@ export function wardrobe(
     g.deleteAttribute('skinWeight')
     return g
   }
-  return { wear, rigid, mesh }
+  return { wear, rigid, mesh, updateSkin }
 }

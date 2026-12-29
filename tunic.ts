@@ -78,9 +78,9 @@ export function tunic(detail = false, base='#ffdfaa', trim='#155163') {
     s.vertexShader =
       'varying float light;\n' +
       s.vertexShader.replace(
-        '#include <defaultnormal_vertex>',
-        `#include <defaultnormal_vertex>
- light=dot(normalize(transformedNormal),mat3(viewMatrix)*normalize(vec3(-.8,1.,-.35)));`,
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+ light=dot(normalize(normalMatrix*normal),mat3(viewMatrix)*normalize(vec3(-.8,1.,-.35)));`,
       )
     s.uniforms.skyState = skyState
     s.fragmentShader =

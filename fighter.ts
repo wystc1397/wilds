@@ -57,7 +57,7 @@ async function loadRig(key: string, name: string, label: string) {
       model +
       '.glb' +
       (packed ? '.bin' : '') +
-      (attempt ? '?retry=' + Date.now() : '?v=0.32.1')
+      (attempt ? '?retry=' + Date.now() : '')
     try {
       const data = await readRig(url, key, status, attempt ? 15000 : 10000)
       stage(key, '解析' + status)
@@ -335,6 +335,7 @@ export function fighter(
     pose,
     obj,
     travel,
+    updateSkin: flutter?.updateSkin,
     express: flutter?.express,
   }
 }

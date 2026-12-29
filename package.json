@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/pack-rigs.mjs",
+    "build": "vite build && node scripts/pack-rigs.mjs && node scripts/offline.mjs",
     "preview": "vite preview",
     "check": "tsc",
     "blender:check": "node scripts/blender.mjs check",

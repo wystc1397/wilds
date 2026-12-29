@@ -683,3 +683,8 @@ footer button.swatch[aria-pressed='true'] {
 #loading small {
   font-size: 12px;
 }
+#offlineStatus {
+  color: #ffe2a1;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}

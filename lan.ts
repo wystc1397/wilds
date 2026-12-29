@@ -56,7 +56,7 @@ export function dressLan(
         : 'vec3 transformed=position+normal*.006;',
     )
   }
-  const { wear, rigid, mesh } = wardrobe(body, bone, parts)
+  const { wear, rigid, mesh, updateSkin } = wardrobe(body, bone, parts)
   wear('Traveller', fabric, outline)
   wear('Coat', tunic(parts.userData.studio))
   const head = bone('head'),
@@ -93,6 +93,7 @@ export function dressLan(
     windVelocity = 0,
     prev = 0
   return {
+    updateSkin,
     express: (value: Expression) => {
       mood = value
     },

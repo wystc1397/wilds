@@ -1,3 +1,4 @@
+import { startOffline, offlinePanel } from './offline'
 import { stage, failBoot, safeMode } from './boot'
 import { arsenal, weapons } from './weapons'
 import { grove } from './harvest'
@@ -2681,7 +2682,11 @@ function panel(mode: string) {
       death: '旅途暂歇',
     } as Record<string, string>
   )[mode]
-  if (mode === 'workshop') {
+  if (mode === 'offline') {
+    $('h2').textContent = '离线与更新'
+    offlinePanel(content, footer, store)
+    button('返回设置', () => panel('pause'))
+  } else if (mode === 'workshop') {
     $('h2').textContent = '旅人工坊'
     content.innerHTML =
       '星矿 ' +
@@ -3076,6 +3081,7 @@ function panel(mode: string) {
     content.innerHTML =
       '金圈亮起时闪避，点攻击追击。轻点三连击，长按旋击。跑动自动收起装备，按住冲刺加速。<br>切弓后轻点快射，按住拖动瞄准，松开发射。闪避取消拉弓。<br>迎坡攀岩，空中再跳展翼，破甲后近身跳上巨兽。<br>WASD 移动，空格跳跃，J 攻击，K 格挡，Shift 闪避。<br>L 锁定，R 冲刺，Q 换武器，E 拾取，B 背包，M 地图。'
     button('实景拍照', photo.start)
+    button('离线与更新', () => panel('offline'))
     button('休息到雨季午后', () => rest(15))
     button('休息到清晨', () => rest(7))
     button('休息到夜晚', () => rest(21))
@@ -3145,7 +3151,7 @@ function panel(mode: string) {
     footer.append(assistButton)
     content.append(
       document.createElement('br'),
-      '0.32.1　' +
+      '0.32.2　' +
         (safeMode ? '兼容模式　' : '') +
         (lan.scene.userData.studio ? '精细角色' : '轻量角色') +
         '　' +
@@ -3451,11 +3457,13 @@ function frame(now: number) {
     frames === 1
   weather(save.clock, x, y, z, elapsed)
   skyLight(camera, skyState.value)
+  player.updateSkin!()
   renderer.render(scene, camera)
   if (booting && !renderer.getContext().isContextLost()) {
     booting = false
     stage('frame')
     document.getElementById('loading')?.remove()
+    startOffline((s) => message(s, 3))
   }
   frames++
   if (sampleTime > 3) {

@@ -8,7 +8,11 @@
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#183639" />
-    <title>风境 0.32.1 · WILDS</title>
+    <meta name="apple-mobile-web-app-title" content="风境" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
+    <link rel="icon" href="./icon-192.png" />
+    <title>风境 0.32.2 · WILDS</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
@@ -112,7 +116,7 @@
     </main>
     <div id="loading">
       <div>
-        风 境　·　W I L D S　 /　0.32.1
+        风 境　·　W I L D S　 /　0.32.2
         <progress max="100" value="0"></progress>
         <output>0%　正在启动游戏</output>
         <div id="bootError" role="alert"></div>
@@ -150,7 +154,7 @@
         }, 8000)
         function retry(safe) {
           const url = new URL(location.href)
-          url.searchParams.set('v', '0.32.1')
+          url.searchParams.set('v', '0.32.2')
           url.searchParams.set('retry', Date.now())
           if (safe) url.searchParams.set('safe', '1')
           else url.searchParams.delete('safe')

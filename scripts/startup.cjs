@@ -34,6 +34,7 @@ const assert = require('node:assert/strict')
   try {
     const p = await browser.newPage({
       viewport: { width: 852, height: 393 },
+      serviceWorkers: 'block',
       isMobile: true,
       hasTouch: true,
       deviceScaleFactor: 2,
