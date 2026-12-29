@@ -8,10 +8,10 @@
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#183639" />
-    <title>风境 0.32.0 · WILDS</title>
-    <script type="module" crossorigin src="./assets/index-CzkkG4LK.js"></script>
+    <title>风境 0.32.1 · WILDS</title>
+    <script type="module" crossorigin src="./assets/index-Byc0M5bS.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/three-C9MLnNcn.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-xmz3j2mq.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-DC7sH4CO.css">
   </head>
   <body>
     <canvas id="screen"></canvas>
@@ -81,7 +81,8 @@
       <button id="trial">
         <svg><use href="#blade" /></svg><span>对练</span>
       </button>
-      <button id="lock" hidden>锁定</button><div id="lockMark" hidden></div>
+      <button id="lock" hidden>锁定</button>
+      <div id="lockMark" hidden></div>
       <div id="hits" hidden></div>
       <section id="status">
         <div id="hearts"></div>
@@ -111,7 +112,77 @@
       </button>
       <div id="hint"></div>
     </main>
-    <div id="loading">风 境　·　W I L D S　 /　0.32.0</div>
+    <div id="loading">
+      <div>
+        风 境　·　W I L D S　 /　0.32.1
+        <progress max="100" value="0"></progress>
+        <output>0%　正在启动游戏</output>
+        <div id="bootError" role="alert"></div>
+        <div id="recovery" hidden>
+          <button id="retry">重新加载</button>
+          <button id="safe">兼容模式</button>
+          <small>兼容模式使用轻量角色和简化画质，保留存档</small>
+        </div>
+      </div>
+    </div>
+    <!-- Keep recovery controls independent of the game module and its imports. -->
+    <script>
+      ;(() => {
+        const panel = document.getElementById('loading')
+        const error = document.getElementById('bootError')
+        const controls = document.getElementById('recovery')
+        function fail(message) {
+          if (!panel.isConnected || panel.dataset.failed) return
+          panel.dataset.failed = '1'
+          error.textContent = message
+          controls.hidden = false
+        }
+        const timer = setTimeout(
+          () => fail('启动超时，请检查网络或切换兼容模式'),
+          35000,
+        )
+        const show = setTimeout(() => {
+          if (panel.isConnected) controls.hidden = false
+        }, 8000)
+        function retry(safe) {
+          const url = new URL(location.href)
+          url.searchParams.set('v', '0.32.1')
+          url.searchParams.set('retry', Date.now())
+          if (safe) url.searchParams.set('safe', '1')
+          else url.searchParams.delete('safe')
+          location.replace(url.href)
+        }
+        document.getElementById('retry').onclick = () => retry(false)
+        document.getElementById('safe').onclick = () => retry(true)
+        const scriptError = (e) => {
+          if (e.target instanceof HTMLScriptElement)
+            fail('游戏脚本加载失败，请检查网络')
+          else if (e.message) fail('启动异常 · ' + e.message.slice(0, 120))
+        }
+        const rejected = (e) =>
+          fail(
+            '启动失败 · ' + String(e.reason?.message || e.reason).slice(0, 120),
+          )
+        const failure = (e) => fail(e.detail)
+        const lost = () => fail('图形上下文丢失，请尝试兼容模式')
+        const canvas = document.getElementById('screen')
+        canvas.addEventListener('webglcontextlost', lost)
+        addEventListener('wilds-failed', failure)
+        addEventListener('error', scriptError, true)
+        addEventListener('unhandledrejection', rejected)
+        const observer = new MutationObserver(() => {
+          if (panel.isConnected) return
+          observer.disconnect()
+          clearTimeout(timer)
+          clearTimeout(show)
+          removeEventListener('error', scriptError, true)
+          removeEventListener('unhandledrejection', rejected)
+          removeEventListener('wilds-failed', failure)
+          canvas.removeEventListener('webglcontextlost', lost)
+        })
+        observer.observe(document.body, { childList: true })
+      })()
+    </script>
     <dialog>
       <h2></h2>
       <div id="content"></div>
